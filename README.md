@@ -13,6 +13,7 @@ Turn WordPress pages into collaborative visual feedback workspaces. Users can sw
 - Custom database tables via `$wpdb`
 - Custom REST API endpoints
 - Settings page in WordPress admin
+- Admin listing page for feedback threads (Feedback menu: search, status filter, resolve/reopen, delete, thread detail)
 - Auto-inject or manual shortcode mode
 - Localized frontend strings via `wp_localize_script()`
 
@@ -97,7 +98,7 @@ Plugin removes:
  ## Planned Features
 - [ ] Block submissions containing banned spam/offensive phrases in comments
 - [ ] Add ability to edit or delete own comments
-- [ ] Add admin listing page for feedback threads
+- [x] Add admin listing page for feedback threads
 - [ ] Allow only authenticated users to add comments, but allow guests to view threads
 - [ ] Add pagination to feedback threads listing in UI
 - [ ] Add ability to export feedback threads as CSV or JSON for offline analysis

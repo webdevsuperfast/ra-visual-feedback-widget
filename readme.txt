@@ -35,6 +35,7 @@ Perfect for:
 * Configurable upload size and file types
 * Multiple storage backends: WP Media Library, S3, FTP, WebDAV
 * Auto-inject on all pages or use shortcode
+* Admin listing page for feedback threads (Feedback menu: search, status filter, resolve/reopen, delete, thread detail)
 
 == Installation ==
 
@@ -69,3 +70,7 @@ Disable auto-inject and use `[ra_visual_feedback_widget]` shortcode on specific 
 = 1.0.0 =
 
 - Initial release.
+
+= Unreleased =
+
+- Added admin listing page for feedback threads under the Feedback menu, with search, status filters, pagination of 20 per page, thread detail view, and resolve/reopen/delete actions.

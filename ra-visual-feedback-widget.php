@@ -32,6 +32,10 @@ require_once RA_VISUAL_FEEDBACK_WIDGET_PATH .
 require_once RA_VISUAL_FEEDBACK_WIDGET_PATH .
 	'includes/class-ra-visual-feedback-widget-admin.php';
 require_once RA_VISUAL_FEEDBACK_WIDGET_PATH .
+	'includes/class-ra-visual-feedback-widget-threads-admin.php';
+require_once RA_VISUAL_FEEDBACK_WIDGET_PATH .
+	'includes/class-ra-visual-feedback-widget-threads-list-table.php';
+require_once RA_VISUAL_FEEDBACK_WIDGET_PATH .
 	'includes/class-ra-visual-feedback-widget-frontend.php';
 require_once RA_VISUAL_FEEDBACK_WIDGET_PATH .
 	'includes/class-ra-visual-feedback-widget-storage-manager.php';

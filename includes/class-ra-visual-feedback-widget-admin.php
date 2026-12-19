@@ -19,7 +19,7 @@ class RA_Visual_Feedback_Widget_Admin {
 	 *
 	 * @var string
 	 */
-	const SETTINGS_PAGE = 'ra-visual-feedback-widget';
+	const SETTINGS_PAGE = 'ra-visual-feedback-widget-settings';
 
 	/**
 	 * Settings group slug.
@@ -50,13 +50,14 @@ class RA_Visual_Feedback_Widget_Admin {
 	 * @return void
 	 */
 	public function register_settings_page(): void {
-		add_options_page(
+		add_submenu_page(
+			RA_Visual_Feedback_Widget_Threads_Admin::MENU_SLUG,
 			esc_html__(
-				'Visual Feedback Widget',
+				'Feedback Settings',
 				'ra-visual-feedback-widget',
 			),
 			esc_html__(
-				'Visual Feedback Widget',
+				'Settings',
 				'ra-visual-feedback-widget',
 			),
 			'manage_options',
@@ -1253,7 +1254,7 @@ class RA_Visual_Feedback_Widget_Admin {
 	 * @return void
 	 */
 	public function enqueue_admin_assets( $hook ): void {
-		if ( 'settings_page_' . self::SETTINGS_PAGE !== $hook ) {
+		if ( 'feedback_page_' . self::SETTINGS_PAGE !== $hook ) {
 			return;
 		}
 
@@ -1387,7 +1388,7 @@ class RA_Visual_Feedback_Widget_Admin {
 			<h1>
 			<?php
 			esc_html_e(
-				'RA Visual Feedback Widget',
+				'Visual Feedback Settings',
 				'ra-visual-feedback-widget',
 			);
 			?>

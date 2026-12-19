@@ -94,6 +94,9 @@ class RA_Visual_Feedback_Widget_Plugin {
 		RA_Visual_Feedback_Widget_Asset_Loader::init();
 
 		if ( is_admin() ) {
+			// Threads admin first so the Feedback parent menu exists before
+			// the settings page registers itself as its submenu.
+			new RA_Visual_Feedback_Widget_Threads_Admin();
 			new RA_Visual_Feedback_Widget_Admin();
 		}
 	}

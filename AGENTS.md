@@ -55,6 +55,8 @@ Rebuild `assets/dist/` and commit before tagging — CI never runs npm.
 - `includes/class-ra-visual-feedback-widget-frontend.php:97` — `get_frontend_data_static()` (JS contract).
 - `includes/class-ra-visual-feedback-widget-asset-loader.php:51` — `enqueue_local_assets()` (`filemtime` cache-bust, inline data; icons bundled via Vite from `@lucide/icons`).
 - `includes/class-ra-visual-feedback-widget-admin.php` — Settings API page (Settings > Visual Feedback Widget), `sanitize_settings`, ClickUp wizard assets.
+- `includes/class-ra-visual-feedback-widget-threads-admin.php` — Feedback menu (`admin.php?page=ra-visual-feedback-widget-threads`, `edit_posts`): list page, thread detail (`&thread={id}`), nonce-checked resolve/reopen/delete via `admin-post.php` (`ra_visual_feedback_widget_thread_action`), bulk delete via `admin_init`; `delete_posts` gates deletion. Styles in `assets/css/admin-threads.css`.
+- `includes/class-ra-visual-feedback-widget-threads-list-table.php` — `WP_List_Table` for threads (20/page): search across content/page/author, `open`/`resolved` views, allowlisted `orderby`/`order`, batched reply counts; requires `class-wp-list-table.php` when `WP_List_Table` is absent.
 - `includes/class-ra-visual-feedback-widget-activator.php` — `create_tables` + `migrate_*`, `plugins_loaded` upgrade check. `uninstall.php` drops tables + 2 options.
 - Configs: `vite.config.ts` (`outDir:'assets/dist'`, `format:'es'`, `target:'es2020'`, alias `@→src/`), `tsconfig.json` (`strict:true`, `noEmit`, `module:ESNext`), `package.json`, `composer.json` (empty), `.github/workflows/deploy.yml`.
 
