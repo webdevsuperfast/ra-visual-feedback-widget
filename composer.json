@@ -1,0 +1,12 @@
+{
+    "name": "webdevsuperfast/ra-visual-feedback-widget",
+    "description": "Turn WordPress pages into collaborative visual feedback workspaces. Users can switch into comment mode, click DOM elements, leave anchored comments, reply in threads, and resolve discussions.",
+    "type": "project",
+    "require": {},
+    "authors": [
+        {
+            "name": "Rotsen Mark Acob",
+            "email": "acob.rotsen@hotmail.com"
+        }
+    ]
+}

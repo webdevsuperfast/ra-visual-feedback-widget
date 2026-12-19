@@ -1,0 +1,22 @@
+{
+  "name": "ra-visual-feedback-widget",
+  "version": "1.0.5",
+  "description": "Visual feedback widget for WordPress",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@lucide/icons": "^1.86.0",
+    "html2canvas": "1.4.1",
+    "quill": "2.0.3"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "esbuild": "^0.28.2",
+    "esbuild-plugin-copy": "^2.1.1"
+  }
+}

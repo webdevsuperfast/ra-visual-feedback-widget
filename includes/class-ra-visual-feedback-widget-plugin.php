@@ -1,0 +1,606 @@
+<?php
+/**
+ * Core plugin bootstrap and shared helpers.
+ *
+ * @package RAVisualFeedbackWidget
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit();
+}
+
+/**
+ * Main plugin class.
+ */
+class RA_Visual_Feedback_Widget_Plugin {
+
+	/**
+	 * Plugin text domain.
+	 *
+	 * @var string
+	 */
+	const TEXT_DOMAIN = 'ra-visual-feedback-widget';
+
+	/**
+	 * Option name.
+	 *
+	 * @var string
+	 */
+	const OPTION_NAME = 'ra_visual_feedback_widget_settings';
+
+
+	/**
+	 * DB version option name.
+	 *
+	 * @var string
+	 */
+	const DB_VERSION_OPTION = 'ra_visual_feedback_widget_db_version';
+
+
+	/**
+	 * REST namespace.
+	 *
+	 * @var string
+	 */
+	const REST_NAMESPACE = 'ra-visual-feedback-widget/v1';
+
+
+	/**
+	 * Primary shortcode.
+	 *
+	 * @var string
+	 */
+	const SHORTCODE = 'ra_visual_feedback_widget';
+
+
+	/**
+	 * Current custom nonce action.
+	 *
+	 * @var string
+	 */
+	const NONCE_ACTION = 'ra_visual_feedback_widget_feedback_action';
+
+
+	/**
+	 * Current DB schema version.
+	 *
+	 * @var string
+	 */
+	const DB_VERSION = '1.4.1';
+
+	/**
+	 * Init guard.
+	 *
+	 * @var bool
+	 */
+	protected static $initialized = false;
+
+	/**
+	 * Boot plugin.
+	 *
+	 * @return void
+	 */
+	public static function init(): void {
+		if ( self::$initialized ) {
+			return;
+		}
+
+		self::$initialized = true;
+
+		RA_Visual_Feedback_Widget_Activator::maybe_upgrade();
+
+		new RA_Visual_Feedback_Widget_REST_Controller();
+		new RA_Visual_Feedback_Widget_Frontend();
+		RA_Visual_Feedback_Widget_Asset_Loader::init();
+
+		if ( is_admin() ) {
+			new RA_Visual_Feedback_Widget_Admin();
+		}
+	}
+
+	/**
+	 * Get default settings.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function get_default_settings(): array {
+		return array(
+			'auto_inject'                => 1,
+			'auth_rule'                  => 'authenticated',
+			'theme'                      => 'system',
+			'max_upload_size'            => 2,
+			'allowed_file_types'         => 'jpg,jpeg,png,gif,webp',
+			'storage_provider'           => 'wp_media_library',
+			'storage_providers'          => array(),
+			'notification_enabled'       => 0,
+			'notification_on_new_thread' => 1,
+			'notification_on_new_reply'  => 1,
+			'notification_recipients'    => '',
+			'clickup_token'              => '',
+			'clickup_list_id'            => '',
+			'clickup_workspace_id'       => '',
+			'clickup_workspace_name'     => '',
+			'clickup_space_id'           => '',
+			'clickup_space_name'         => '',
+			'clickup_folder_id'          => '',
+			'clickup_folder_name'        => '',
+			'clickup_list_name'          => '',
+
+			'guest_url_param'            => '',
+		);
+	}
+
+	/**
+	 * Get saved settings merged with defaults.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function get_settings(): array {
+		$settings = get_option( self::OPTION_NAME, null );
+
+		$settings = is_array( $settings ) ? $settings : array();
+
+		$settings = wp_parse_args( $settings, self::get_default_settings() );
+
+		$settings['auto_inject']                = empty( $settings['auto_inject'] ) ? 0 : 1;
+		$settings['auth_rule']                  = in_array(
+			$settings['auth_rule'],
+			array( 'authenticated', 'guests' ),
+			true,
+		)
+			? $settings['auth_rule']
+			: 'authenticated';
+		$settings['theme']                      = in_array(
+			$settings['theme'],
+			array( 'light', 'dark', 'system' ),
+			true,
+		)
+			? $settings['theme']
+			: 'system';
+		$settings['max_upload_size']            = isset( $settings['max_upload_size'] )
+			? max( 1, min( 64, (int) $settings['max_upload_size'] ) )
+			: 2;
+		$settings['allowed_file_types']         = isset(
+			$settings['allowed_file_types'],
+		)
+			? (string) $settings['allowed_file_types']
+			: 'jpg,jpeg,png,gif,webp';
+		$settings['storage_provider']           = in_array(
+			$settings['storage_provider'],
+			array( 'wp_media_library', 's3', 'ftp', 'webdav' ),
+			true,
+		)
+			? $settings['storage_provider']
+			: 'wp_media_library';
+		$settings['storage_providers']          = is_array(
+			$settings['storage_providers'],
+		)
+			? $settings['storage_providers']
+			: array();
+		$settings['notification_enabled']       = empty( $settings['notification_enabled'] ) ? 0 : 1;
+		$settings['notification_on_new_thread'] = empty( $settings['notification_on_new_thread'] ) ? 0 : 1;
+		$settings['notification_on_new_reply']  = empty( $settings['notification_on_new_reply'] ) ? 0 : 1;
+		$settings['notification_recipients']    = isset( $settings['notification_recipients'] )
+			? (string) $settings['notification_recipients']
+			: '';
+
+		$clickup_keys = array(
+			'clickup_token',
+			'clickup_list_id',
+			'clickup_workspace_id',
+			'clickup_workspace_name',
+			'clickup_space_id',
+			'clickup_space_name',
+			'clickup_folder_id',
+			'clickup_folder_name',
+			'clickup_list_name',
+		);
+
+		foreach ( $clickup_keys as $key ) {
+			$settings[ $key ] = isset( $settings[ $key ] ) ? (string) $settings[ $key ] : '';
+		}
+
+		$settings['guest_url_param'] = isset( $settings['guest_url_param'] )
+			? sanitize_text_field( (string) $settings['guest_url_param'] )
+			: '';
+
+		return $settings;
+	}
+
+	/**
+	 * Get single setting.
+	 *
+	 * @param string $key Setting key.
+	 * @return mixed|null
+	 */
+	public static function get_setting( $key ) {
+		$settings = self::get_settings();
+
+		return isset( $settings[ $key ] ) ? $settings[ $key ] : null;
+	}
+
+	/**
+	 * Parse the configured guest URL parameter.
+	 *
+	 * Accepts a full query fragment ("?ravfw=testing" or "ravfw=testing") or a
+	 * bare token ("testing"), which keeps the legacy "rafvw" parameter name.
+	 *
+	 * @return array{0: string, 1: string}|null Parameter name and value, or null when unrestricted.
+	 */
+	public static function get_guest_access_param(): ?array {
+		$configured = self::get_setting( 'guest_url_param' );
+		$configured = is_string( $configured ) ? trim( $configured ) : '';
+
+		if ( '' === $configured ) {
+			return null;
+		}
+
+		$query = ltrim( $configured, '?' );
+
+		if ( false === strpos( $query, '=' ) ) {
+			return array( 'rafvw', $query );
+		}
+
+		parse_str( $query, $params );
+
+		foreach ( $params as $name => $value ) {
+			if ( is_string( $value ) && '' !== $value ) {
+				return array( (string) $name, $value );
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Check query parameters for the configured guest access token.
+	 *
+	 * @param array<string, mixed> $params Query parameters.
+	 * @return bool
+	 */
+	public static function has_guest_access_token( $params ): bool {
+		$gate = self::get_guest_access_param();
+
+		if ( null === $gate ) {
+			return false;
+		}
+
+		list( $name, $expected ) = $gate;
+
+		return isset( $params[ $name ] )
+			&& is_string( $params[ $name ] )
+			&& hash_equals( $expected, $params[ $name ] );
+	}
+
+	/**
+	 * Check whether current viewer can access plugin UI.
+	 *
+	 * @return bool
+	 */
+	public static function viewer_can_access(): bool {
+		$settings = self::get_settings();
+
+		if ( 'authenticated' === $settings['auth_rule'] ) {
+			return is_user_logged_in();
+		}
+
+		$gate = self::get_guest_access_param();
+
+		if ( null === $gate ) {
+			return true;
+		}
+
+		if ( is_user_logged_in() ) {
+			return true;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only guest access token, no state change.
+		if ( self::has_guest_access_token( wp_unslash( $_GET ) ) ) {
+			return true;
+		}
+
+		if ( ! empty( $_SERVER['HTTP_REFERER'] ) ) {
+			$referer_query = wp_parse_url(
+				esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ),
+				PHP_URL_QUERY,
+			);
+
+			if ( is_string( $referer_query ) && '' !== $referer_query ) {
+				parse_str( $referer_query, $referer_params );
+
+				if ( self::has_guest_access_token( $referer_params ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Check whether current viewer can resolve a thread.
+	 *
+	 * @param array<string, mixed>|object $feedback Feedback row.
+	 * @return bool
+	 */
+	public static function viewer_can_resolve( $feedback ): bool {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+
+		if ( current_user_can( 'edit_posts' ) ) {
+			return true;
+		}
+
+		$author_user_id = 0;
+
+		if ( is_array( $feedback ) && isset( $feedback['author_user_id'] ) ) {
+			$author_user_id = (int) $feedback['author_user_id'];
+		} elseif ( is_object( $feedback ) && isset( $feedback->author_user_id ) ) {
+			$author_user_id = (int) $feedback->author_user_id;
+		}
+
+		return $author_user_id > 0 && get_current_user_id() === $author_user_id;
+	}
+
+	/**
+	 * Normalize page URL for storage and queries.
+	 *
+	 * @param string $url Raw URL.
+	 * @return string
+	 */
+	public static function normalize_page_url( $url ): string {
+		$url = esc_url_raw( $url );
+
+		if ( empty( $url ) ) {
+			return '';
+		}
+
+		$hash_position = strpos( $url, '#' );
+
+		if ( false !== $hash_position ) {
+			$url = substr( $url, 0, $hash_position );
+		}
+
+		$parts = wp_parse_url( $url );
+
+		if ( empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+
+		$normalized = $parts['scheme'] . '://' . $parts['host'];
+
+		if ( ! empty( $parts['port'] ) ) {
+			$normalized .= ':' . (int) $parts['port'];
+		}
+
+		$normalized .= ! empty( $parts['path'] ) ? $parts['path'] : '/';
+
+		if ( isset( $parts['query'] ) && '' !== $parts['query'] ) {
+			parse_str( $parts['query'], $query_params );
+			$gate = self::get_guest_access_param();
+			unset( $query_params['rafvw'], $query_params['ravfw'] );
+
+			// Access tokens must not change a thread's page identity.
+			if ( null !== $gate ) {
+				unset( $query_params[ $gate[0] ] );
+			}
+			$query_string = http_build_query( $query_params, '', '&' );
+			if ( '' !== $query_string ) {
+				$normalized .= '?' . $query_string;
+			}
+		}
+
+		return $normalized;
+	}
+
+	/**
+	 * Hash normalized page URL.
+	 *
+	 * @param string $url Page URL.
+	 * @return string
+	 */
+	public static function get_page_hash( $url ): string {
+		$normalized = self::normalize_page_url( $url );
+
+		return '' === $normalized ? '' : md5( $normalized );
+	}
+
+	/**
+	 * Verify custom REST write nonce.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return true|WP_Error
+	 */
+	public static function verify_request_nonce( WP_REST_Request $request ) {
+		$nonce = $request->get_header( 'X-WP-Nonce' );
+
+		if ( empty( $nonce ) ) {
+			$nonce = $request->get_header( 'X-RA-Visual-Feedback-Widget-Nonce' );
+		}
+
+		if ( empty( $nonce ) ) {
+			$nonce = $request->get_param( '_wpnonce' );
+		}
+
+		if ( empty( $nonce ) ) {
+			$nonce = $request->get_param( '_ra_visual_feedback_widget_nonce' );
+		}
+
+		$nonce = is_string( $nonce ) ? sanitize_text_field( $nonce ) : '';
+
+		if ( empty( $nonce ) ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_invalid_nonce',
+				esc_html__( 'Security check failed. Refresh page and try again.', 'ra-visual-feedback-widget' ),
+				array( 'status' => 403 ),
+			);
+		}
+
+		if ( wp_verify_nonce( $nonce, 'wp_rest' ) || wp_verify_nonce( $nonce, self::NONCE_ACTION ) ) {
+			return true;
+		}
+
+		return new WP_Error(
+			'ra_visual_feedback_widget_invalid_nonce',
+			esc_html__( 'Security check failed. Refresh page and try again.', 'ra-visual-feedback-widget' ),
+			array( 'status' => 403 ),
+		);
+	}
+
+	/**
+	 * Sanitize selector string.
+	 *
+	 * @param string $selector Selector.
+	 * @return string
+	 */
+	public static function sanitize_selector( $selector ): string {
+		$selector = sanitize_text_field( $selector );
+
+		return substr( $selector, 0, 1500 );
+	}
+
+	/**
+	 * Sanitize comment text.
+	 *
+	 * @param string $content Raw content.
+	 * @return string
+	 */
+	public static function sanitize_comment_content( $content ): string {
+		$content = trim( wp_kses_post( (string) $content ) );
+
+		if ( ! self::comment_content_has_text( $content ) ) {
+			return '';
+		}
+
+		return $content;
+	}
+
+	/**
+	 * Sanitize and validate base64 screenshot Data URI.
+	 *
+	 * @param string $uri Raw screenshot URI.
+	 * @return string Empty string on invalid input.
+	 */
+	public static function sanitize_screenshot_uri( $uri ): string {
+		$uri = trim( (string) $uri );
+
+		if ( empty( $uri ) ) {
+			return '';
+		}
+
+		if ( ! preg_match( '/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+$/', $uri ) ) {
+			return '';
+		}
+
+		$max_bytes = 2 * 1024 * 1024;
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Validating screenshot data URI; decoded bytes are discarded.
+		$decoded = base64_decode( explode( ',', $uri, 2 )[1] ?? '', true );
+
+		if ( false === $decoded || strlen( $decoded ) > $max_bytes ) {
+			return '';
+		}
+
+		return $uri;
+	}
+
+	/**
+	 * Determine whether comment content has readable text.
+	 *
+	 * @param string $content Content.
+	 * @return bool
+	 */
+	public static function comment_content_has_text( $content ): bool {
+		$text = html_entity_decode(
+			wp_strip_all_tags( (string) $content, true ),
+			ENT_QUOTES,
+			'UTF-8',
+		);
+		$text = str_replace( "\xc2\xa0", ' ', $text );
+		$text = preg_replace( '/\s+/u', ' ', $text );
+
+		return is_string( $text ) && '' !== trim( $text );
+	}
+
+	/**
+	 * Determine whether comment content contains HTML markup.
+	 *
+	 * @param string $content Content.
+	 * @return bool
+	 */
+	public static function comment_content_contains_html( $content ): bool {
+		return wp_strip_all_tags( (string) $content, false ) !==
+			(string) $content;
+	}
+
+	/**
+	 * Get list of allowed MIME types from settings.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_allowed_mime_types(): array {
+		$extensions = self::get_setting( 'allowed_file_types' );
+		$extensions = is_string( $extensions ) ? $extensions : '';
+		$list       = array_map( 'trim', explode( ',', $extensions ) );
+		$mime_map   = array();
+
+		foreach ( $list as $ext ) {
+			$mime = self::get_extension_mime( $ext );
+
+			if ( ! $mime ) {
+				$filetype = wp_check_filetype( "file.{$ext}" );
+				$mime     = $filetype['type'] ?? false;
+			}
+
+			if ( $mime ) {
+				$mime_map[ $ext ] = $mime;
+			}
+		}
+
+		return $mime_map;
+	}
+
+	/**
+	 * Map common extensions to MIME types.
+	 *
+	 * @param string $ext Extension.
+	 * @return string|false
+	 */
+	protected static function get_extension_mime( $ext ) {
+		$map = array(
+			'jpg'  => 'image/jpeg',
+			'jpeg' => 'image/jpeg',
+			'png'  => 'image/png',
+			'gif'  => 'image/gif',
+			'webp' => 'image/webp',
+			'pdf'  => 'application/pdf',
+			'doc'  => 'application/msword',
+			'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+		);
+
+		return isset( $map[ $ext ] ) ? $map[ $ext ] : false;
+	}
+
+	/**
+	 * Get max upload size in bytes.
+	 *
+	 * @return int
+	 */
+	public static function get_max_upload_size(): int {
+		$mb = (int) self::get_setting( 'max_upload_size' );
+
+		return $mb > 0 ? $mb * MB_IN_BYTES : 2 * MB_IN_BYTES;
+	}
+
+	/**
+	 * Handle file upload using active storage provider.
+	 *
+	 * @param array $file_data Single file from $_FILES.
+	 * @return array{attachment_id: int|string, attachment_url: string}|WP_Error
+	 */
+	public static function handle_file_upload( array $file_data ) {
+		require_once __DIR__ . '/class-ra-visual-feedback-widget-storage-manager.php';
+
+		return RA_Visual_Feedback_Widget_Storage_Manager::upload( $file_data );
+	}
+}
