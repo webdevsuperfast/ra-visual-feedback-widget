@@ -45,7 +45,7 @@ jobs:
       # composer.lock carries the PHPCS tooling; package-lock.json carries
       # the actual JS dependencies (Vite, Quill, html2canvas).
       - name: Scan lockfiles against the OSV database
-        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
+        uses: google/osv-scanner-action/osv-scanner-action@v2.8.0
         with:
           scan-args: |-
             --lockfile=composer.lock
