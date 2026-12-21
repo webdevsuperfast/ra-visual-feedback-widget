@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@lucide/icons": "^1.86.0",
+    "@lucide/icons": "^1.94.0",
     "html2canvas": "1.4.1",
     "quill": "2.0.3"
   },
