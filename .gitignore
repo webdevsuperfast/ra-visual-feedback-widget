@@ -24,10 +24,10 @@ out/
 .parcel-cache/
 *.tsbuildinfo
 vendor/
-composer.lock
 
 yarn.lock
 pnpm-lock.yaml
 
 .agents
 CLAUDE.md
+.omp
