@@ -1,19 +1,25 @@
 name: Deploy
 
 on:
+  pull_request:
+    branches:
+      - "main"
   push:
     branches:
       - "main"
     tags:
       - "*"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
-    name: Build
+  lint:
+    name: PHPCS Lint
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -23,31 +29,148 @@ jobs:
           tools: composer
 
       - name: Install Dependencies
-        run: composer install --no-dev --optimize-autoloader
+        run: composer install
+
+      - name: Run PHPCBF (auto-fix)
+        run: vendor/bin/phpcbf || true
+
+      - name: Run PHPCS
+        run: vendor/bin/phpcs
+
+  build:
+    name: Build
+    needs: lint
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verify version consistency
+        run: |
+          PLUGIN_VERSION=$(grep -oP "define\(\s*['\"]RA_VISUAL_FEEDBACK_WIDGET_VERSION['\"]\s*,\s*['\"]\K[0-9]+\.[0-9]+(\.[0-9]+)?" ra-visual-feedback-widget.php || true)
+          HEADER_VERSION=$(grep -oP "^\s*\*\s*Version:\s*\K[0-9]+\.[0-9]+(\.[0-9]+)?" ra-visual-feedback-widget.php || true)
+          STABLE_TAG=$(grep -oP "^\s*Stable tag:\s*\K[0-9]+\.[0-9]+(\.[0-9]+)?" readme.txt || true)
+          TAG_VERSION="${GITHUB_REF#refs/tags/}"
+          TAG_VERSION="${TAG_VERSION#v}"
+
+          if [ -z "${PLUGIN_VERSION}" ]; then
+            echo "::error::Could not read RA_VISUAL_FEEDBACK_WIDGET_VERSION from ra-visual-feedback-widget.php"
+            exit 1
+          fi
+
+          if [ "${TAG_VERSION}" != "${PLUGIN_VERSION}" ]; then
+            echo "::error::Version mismatch! Tag: ${GITHUB_REF#refs/tags/}, Plugin: ${PLUGIN_VERSION} (tag must be X.Y.Z or vX.Y.Z)"
+            exit 1
+          fi
+
+          if [ -z "${STABLE_TAG}" ]; then
+            echo "::error::Could not read Stable tag from readme.txt"
+            exit 1
+          fi
+
+          if [ "${STABLE_TAG}" != "${PLUGIN_VERSION}" ]; then
+            echo "::error::Version mismatch! Stable tag: ${STABLE_TAG}, Plugin: ${PLUGIN_VERSION}"
+            exit 1
+          fi
+
+          if [ -n "${HEADER_VERSION}" ] && [ "${HEADER_VERSION}" != "${PLUGIN_VERSION}" ]; then
+            echo "::error::Version mismatch! Plugin header: ${HEADER_VERSION}, RA_VISUAL_FEEDBACK_WIDGET_VERSION: ${PLUGIN_VERSION}"
+            exit 1
+          fi
+
+          echo "Version check passed: ${PLUGIN_VERSION}"
 
       - name: Create Archive
-        run: zip -r ra-visual-feedback-widget.zip . --exclude=.git/* --exclude=.github/* --exclude=.agents/* --exclude=.gitignore --exclude=README.md --exclude=phpcs.xml --exclude=composer.lock --exclude=composer.json --exclude=composer.phar --exclude=skills-lock.json --exclude=AGENTS.md --exclude=assets/lib/* --exclude=src/* --exclude=node_modules/* --exclude=package.json --exclude=package-lock.json --exclude=tsconfig.json --exclude=vite.config.ts --exclude=CLAUDE.md --exclude=*.tsbuildinfo
+        run: |
+          mkdir -p "dist/ra-visual-feedback-widget"
+          rsync -a \
+            --exclude=.git/ \
+            --exclude=.github/ \
+            --exclude=.agents/ \
+            --exclude=.omp/ \
+            --exclude=.wordpress-org/ \
+            --exclude=.gitignore \
+            --exclude=.pcpignore \
+            --exclude=.distignore \
+            --exclude=.editorconfig \
+            --exclude=phpcs.xml \
+            --exclude=osv-scanner.toml \
+            --exclude=composer.json \
+            --exclude=composer.lock \
+            --exclude=composer.phar \
+            --exclude='*.md' \
+            --exclude='*.json' \
+            --exclude=vendor/ \
+            --exclude=node_modules/ \
+            --exclude=/dist/ \
+            --exclude=src/ \
+            --exclude=assets/lib/ \
+            --exclude=vite.config.ts \
+            --exclude=tsconfig.json \
+            --exclude='*.tsbuildinfo' \
+            ./ "dist/ra-visual-feedback-widget/"
+          ( cd dist && zip -r -X ../ra-visual-feedback-widget.zip ra-visual-feedback-widget )
+
+      - name: Verify Archive Layout
+        run: |
+          # WordPress uses the single top-level directory as the installed plugin
+          # folder. A flat archive makes WP fall back to the basename of its unpack
+          # working directory (WP_Upgrader::get_working_dir_name()), which appends
+          # a random 16 character suffix, e.g. ra-visual-feedback-widget-U6zY9I0dwhTR7UWr.
+          TOP_LEVEL=$(unzip -Z1 ra-visual-feedback-widget.zip | cut -d/ -f1 | sort -u)
+
+          if [ "${TOP_LEVEL}" != "ra-visual-feedback-widget" ]; then
+            echo "::error::Archive must contain exactly one top-level directory named ra-visual-feedback-widget (found: ${TOP_LEVEL})"
+            exit 1
+          fi
+
+          if ! unzip -Z1 ra-visual-feedback-widget.zip | grep -qx 'ra-visual-feedback-widget/ra-visual-feedback-widget.php'; then
+            echo "::error::Archive is missing ra-visual-feedback-widget/ra-visual-feedback-widget.php"
+            exit 1
+          fi
+
+          echo "Archive layout verified"
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
-        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v7
         with:
           name: ra-visual-feedback-widget-zip
+          path: ra-visual-feedback-widget.zip
+
+  wordpress_org:
+    name: Deploy to WordPress.org
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Deploy plugin
+        uses: 10up/action-wordpress-plugin-deploy@stable
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: ra-visual-feedback-widget
+
 
   release:
     name: Create Release
-    needs: build
-    if: ${{ startsWith(github.ref, 'refs/tags/') }}
+    needs: [build, wordpress_org]
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Download Artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ra-visual-feedback-widget-zip
 
       - name: Create Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           files: ra-visual-feedback-widget.zip
