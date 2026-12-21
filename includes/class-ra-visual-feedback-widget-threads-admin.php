@@ -14,6 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once __DIR__ . '/class-ra-visual-feedback-widget-activator.php';
 require_once __DIR__ . '/class-ra-visual-feedback-widget-threads-list-table.php';
 require_once __DIR__ . '/class-ra-visual-feedback-widget-importer.php';
+require_once __DIR__ . '/class-ra-visual-feedback-widget-exporter.php';
 
 
 /**
@@ -64,6 +65,20 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 	const IMPORT_CAPABILITY = 'manage_options';
 
 	/**
+	 * Admin-post action for thread exports.
+	 *
+	 * @var string
+	 */
+	const EXPORT_ACTION = 'ra_visual_feedback_widget_export_threads';
+
+	/**
+	 * Capability required to export threads.
+	 *
+	 * @var string
+	 */
+	const EXPORT_CAPABILITY = 'manage_options';
+
+	/**
 	 * Hook suffix of the threads page.
 	 *
 	 * @var string
@@ -79,6 +94,7 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );
 		add_action( 'admin_post_' . self::ACTION, array( $this, 'handle_thread_action' ) );
 		add_action( 'admin_post_' . self::IMPORT_ACTION, array( $this, 'handle_import' ) );
+		add_action( 'admin_post_' . self::EXPORT_ACTION, array( $this, 'handle_export' ) );
 	}
 
 	/**
@@ -286,6 +302,63 @@ https://example.com/page,"Example page",body &gt; main,120,340,0,0,Jane Doe,jane
 	}
 
 	/**
+	 * Download matching threads as CSV or JSON via admin-post.php.
+	 *
+	 * @return void
+	 */
+	public function handle_export(): void {
+		if ( ! current_user_can( self::EXPORT_CAPABILITY ) ) {
+			wp_die(
+				esc_html__(
+					'You do not have sufficient permissions to access this page.',
+					'ra-visual-feedback-widget',
+				),
+			);
+		}
+
+		check_admin_referer( self::EXPORT_ACTION );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified above with check_admin_referer().
+		$format = isset( $_GET['format'] ) ? sanitize_key( wp_unslash( (string) $_GET['format'] ) ) : 'csv';
+		if ( ! in_array( $format, array( 'csv', 'json' ), true ) ) {
+			wp_die(
+				esc_html__( 'Invalid export format.', 'ra-visual-feedback-widget' ),
+				'',
+				array( 'response' => 400 )
+			);
+		}
+
+		$filters = array(
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified above with check_admin_referer().
+			'status'   => isset( $_GET['status'] ) ? sanitize_key( wp_unslash( (string) $_GET['status'] ) ) : '',
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified above with check_admin_referer().
+			'priority' => isset( $_GET['priority'] ) ? sanitize_key( wp_unslash( (string) $_GET['priority'] ) ) : '',
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified above with check_admin_referer().
+			's'        => isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['s'] ) ) : '',
+		);
+
+		$threads  = RA_Visual_Feedback_Widget_Exporter::fetch_threads( $filters );
+		$filename = 'ra-visual-feedback-threads-' . gmdate( 'Ymd-His' ) . '.' . $format;
+
+		nocache_headers();
+		header( 'Content-Type: ' . ( 'json' === $format ? 'application/json; charset=utf-8' : 'text/csv; charset=utf-8' ) );
+		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
+		header( 'X-Robots-Tag: noindex' );
+
+		if ( 'json' === $format ) {
+			echo RA_Visual_Feedback_Widget_Exporter::build_json( $threads ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON export document, not HTML output.
+		} else {
+			$output = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- CSV download streams to the response body.
+			if ( false !== $output ) {
+				RA_Visual_Feedback_Widget_Exporter::stream_csv( $output, $threads );
+				fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the php://output stream opened above.
+			}
+		}
+
+		exit();
+	}
+
+	/**
 	 * Handle an import upload via admin-post.php.
 	 *
 	 * @return void
@@ -471,6 +544,29 @@ https://example.com/page,"Example page",body &gt; main,120,340,0,0,Jane Doe,jane
 							<option value="high" <?php selected( $priority_filter, 'high' ); ?>><?php esc_html_e( 'High', 'ra-visual-feedback-widget' ); ?></option>
 						</select>
 						<?php submit_button( esc_html__( 'Filter', 'ra-visual-feedback-widget' ), 'secondary', '', false ); ?>
+						<?php
+						$export_args = array(
+							'action'   => self::EXPORT_ACTION,
+							'_wpnonce' => wp_create_nonce( self::EXPORT_ACTION ),
+						);
+						if ( '' !== $status ) {
+							$export_args['status'] = $status;
+						}
+						if ( '' !== $priority_filter ) {
+							$export_args['priority'] = $priority_filter;
+						}
+						// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only listing filter.
+						$export_search = isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( (string) $_REQUEST['s'] ) ) : '';
+						if ( '' !== $export_search ) {
+							$export_args['s'] = $export_search;
+						}
+						?>
+						<a class="button" href="<?php echo esc_url( add_query_arg( array_merge( $export_args, array( 'format' => 'csv' ) ), admin_url( 'admin-post.php' ) ) ); ?>">
+							<?php esc_html_e( 'Export CSV', 'ra-visual-feedback-widget' ); ?>
+						</a>
+						<a class="button" href="<?php echo esc_url( add_query_arg( array_merge( $export_args, array( 'format' => 'json' ) ), admin_url( 'admin-post.php' ) ) ); ?>">
+							<?php esc_html_e( 'Export JSON', 'ra-visual-feedback-widget' ); ?>
+						</a>
 					</div>
 					<br class="clear" />
 				</div>

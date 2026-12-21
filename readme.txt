@@ -79,4 +79,5 @@ Disable auto-inject and use `[ra_visual_feedback_widget]` shortcode on specific 
 - Added ability for logged-in users to edit and delete their own thread comments and replies from the widget. Users with the `edit_posts` capability can edit or delete any comment. Guest comments cannot be edited or deleted from the widget.
 - Added pagination to the feedback thread list in the widget UI (10 threads per page, with previous/next controls).
 - Added import of feedback threads from CSV or JSON files (Feedback → Import Threads), with duplicate detection for safe re-imports.
+- Added export of feedback threads as CSV or JSON from the admin threads list (Export CSV / Export JSON buttons), respecting the current status, priority and search filters. JSON exports include nested replies and can be re-imported.
 - Added thread priority (normal, important, high): thread authors and moderators can set it from the widget thread view, with badges in the widget and admin listing, a priority column with sorting and filtering in the admin, a priority selector on the admin thread detail page, and support in CSV/JSON imports.

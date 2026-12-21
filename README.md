@@ -113,6 +113,6 @@ Plugin removes:
 - [x] Add admin listing page for feedback threads
 - [x] Allow only authenticated users to add comments, but allow guests to view threads
 - [x] Add pagination to feedback threads listing in UI
-- [ ] Add ability to export feedback threads as CSV or JSON for offline analysis
+- [x] Add ability to export feedback threads as CSV or JSON for offline analysis
 - [x] Add ability to import feedback threads from CSV or JSON for migration or backup purposes
 - [x] Add ability to mark threads as "important" or "high priority" for better visibility in UI
