@@ -13,6 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/class-ra-visual-feedback-widget-activator.php';
 require_once __DIR__ . '/class-ra-visual-feedback-widget-threads-list-table.php';
+require_once __DIR__ . '/class-ra-visual-feedback-widget-importer.php';
+
 
 /**
  * Registers the top-level "Feedback" admin menu and handles thread actions.
@@ -48,6 +50,20 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 	const DELETE_CAPABILITY = 'delete_posts';
 
 	/**
+	 * Admin-post action for thread imports.
+	 *
+	 * @var string
+	 */
+	const IMPORT_ACTION = 'ra_visual_feedback_widget_import_threads';
+
+	/**
+	 * Capability required to import threads.
+	 *
+	 * @var string
+	 */
+	const IMPORT_CAPABILITY = 'manage_options';
+
+	/**
 	 * Hook suffix of the threads page.
 	 *
 	 * @var string
@@ -62,6 +78,7 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 		add_action( 'admin_init', array( $this, 'handle_bulk_action' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );
 		add_action( 'admin_post_' . self::ACTION, array( $this, 'handle_thread_action' ) );
+		add_action( 'admin_post_' . self::IMPORT_ACTION, array( $this, 'handle_import' ) );
 	}
 
 	/**
@@ -86,6 +103,15 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 			esc_html__( 'All Threads', 'ra-visual-feedback-widget' ),
 			self::CAPABILITY,
 			self::MENU_SLUG,
+			array( $this, 'render_page' ),
+		);
+
+		add_submenu_page(
+			self::MENU_SLUG,
+			esc_html__( 'Import Threads', 'ra-visual-feedback-widget' ),
+			esc_html__( 'Import Threads', 'ra-visual-feedback-widget' ),
+			self::IMPORT_CAPABILITY,
+			self::MENU_SLUG . '-import',
 			array( $this, 'render_page' ),
 		);
 	}
@@ -125,6 +151,14 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page selector.
+		$page_param = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : '';
+
+		if ( self::MENU_SLUG . '-import' === $page_param ) {
+			$this->render_import_page();
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page selector.
 		$thread_id = isset( $_REQUEST['thread'] ) ? absint( $_REQUEST['thread'] ) : 0;
 
 		if ( $thread_id > 0 ) {
@@ -133,6 +167,249 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 		}
 
 		$this->render_threads_list();
+	}
+
+	/**
+	 * Render the import threads page.
+	 *
+	 * @return void
+	 */
+	protected function render_import_page(): void {
+		if ( ! current_user_can( self::IMPORT_CAPABILITY ) ) {
+			wp_die(
+				esc_html__(
+					'You do not have sufficient permissions to access this page.',
+					'ra-visual-feedback-widget',
+				),
+			);
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only result display after redirect.
+		$has_result = isset( $_GET['rafvw_imported'] );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only result display after redirect.
+		$imported = isset( $_GET['imported'] ) ? absint( $_GET['imported'] ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only result display after redirect.
+		$skipped = isset( $_GET['skipped'] ) ? absint( $_GET['skipped'] ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only result display after redirect.
+		$invalid = isset( $_GET['invalid'] ) ? absint( $_GET['invalid'] ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only result display after redirect.
+		$replies_imported = isset( $_GET['replies'] ) ? absint( $_GET['replies'] ) : 0;
+
+		$errors_key = 'ra_visual_feedback_widget_import_errors_' . get_current_user_id();
+		$errors     = get_transient( $errors_key );
+		if ( is_array( $errors ) ) {
+			delete_transient( $errors_key );
+		} else {
+			$errors = array();
+		}
+		?>
+		<div class="wrap rafvw-threads-admin">
+			<h1><?php esc_html_e( 'Import Feedback Threads', 'ra-visual-feedback-widget' ); ?></h1>
+
+			<?php if ( $has_result ) : ?>
+				<div class="notice notice-success is-dismissible">
+					<p>
+						<?php
+						printf(
+							/* translators: 1: number of imported threads, 2: number of imported replies, 3: number of skipped duplicate threads, 4: number of invalid rows. */
+							esc_html__(
+								'Import complete: %1$s thread(s) and %2$s reply(ies) imported, %3$s duplicate(s) skipped, %4$s invalid row(s).',
+								'ra-visual-feedback-widget',
+							),
+							esc_html( (string) $imported ),
+							esc_html( (string) $replies_imported ),
+							esc_html( (string) $skipped ),
+							esc_html( (string) $invalid ),
+						);
+						?>
+					</p>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( ! empty( $errors ) ) : ?>
+				<div class="notice notice-error is-dismissible">
+					<p><strong><?php esc_html_e( 'Import issues:', 'ra-visual-feedback-widget' ); ?></strong></p>
+					<ul>
+						<?php foreach ( $errors as $error ) : ?>
+							<li><?php echo esc_html( (string) $error ); ?></li>
+						<?php endforeach; ?>
+					</ul>
+				</div>
+			<?php endif; ?>
+
+			<p>
+				<?php esc_html_e( 'Import feedback threads from a CSV or JSON file exported from another site, or restored from a backup. Threads that already exist (same page, author email, date and content) are skipped, so importing the same file twice is safe. Imported rows are not checked against the spam/banned-phrase settings.', 'ra-visual-feedback-widget' ); ?>
+			</p>
+
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data">
+				<?php wp_nonce_field( self::IMPORT_ACTION ); ?>
+				<input type="hidden" name="action" value="<?php echo esc_attr( self::IMPORT_ACTION ); ?>" />
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row">
+							<label for="rafvw-import-file"><?php esc_html_e( 'Import file (.csv or .json)', 'ra-visual-feedback-widget' ); ?></label>
+						</th>
+						<td>
+							<input type="file" id="rafvw-import-file" name="import_file" accept=".csv,.json" required />
+							<p class="description"><?php esc_html_e( 'Maximum 10 MB. CSV files import threads only; JSON files may also include nested replies.', 'ra-visual-feedback-widget' ); ?></p>
+						</td>
+					</tr>
+				</table>
+				<?php submit_button( esc_html__( 'Import Threads', 'ra-visual-feedback-widget' ) ); ?>
+			</form>
+
+			<h2><?php esc_html_e( 'CSV format', 'ra-visual-feedback-widget' ); ?></h2>
+			<p><?php esc_html_e( 'The first row is a header row. page_url and content are required; all other columns are optional.', 'ra-visual-feedback-widget' ); ?></p>
+			<pre>page_url,page_title,selector,anchor_x,anchor_y,offset_x,offset_y,author_name,author_email,content,status,device_context,created_at
+https://example.com/page,"Example page",body &gt; main,120,340,0,0,Jane Doe,jane@example.com,"Please fix this heading",open,desktop,2026-01-01 10:00:00</pre>
+
+			<h2><?php esc_html_e( 'JSON format', 'ra-visual-feedback-widget' ); ?></h2>
+			<p><?php esc_html_e( 'A JSON array of thread objects (or an object with a "threads" array). Replies nest under a "replies" key; reply "id" and "parent_reply_id" values from the source site are remapped automatically.', 'ra-visual-feedback-widget' ); ?></p>
+			<pre>[{
+	"page_url": "https://example.com/page",
+	"page_title": "Example page",
+	"selector": "body &gt; main",
+	"anchor_x": 120,
+	"anchor_y": 340,
+	"author_name": "Jane Doe",
+	"author_email": "jane@example.com",
+	"content": "Please fix this heading",
+	"status": "open",
+	"created_at": "2026-01-01 10:00:00",
+	"replies": [
+		{ "id": 5, "author_name": "Admin", "content": "Noted, thanks!", "created_at": "2026-01-01 11:00:00" },
+		{ "id": 6, "parent_reply_id": 5, "author_name": "Jane Doe", "content": "Great.", "created_at": "2026-01-01 11:05:00" }
+	]
+}]</pre>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Handle an import upload via admin-post.php.
+	 *
+	 * @return void
+	 */
+	public function handle_import(): void {
+		if ( ! current_user_can( self::IMPORT_CAPABILITY ) ) {
+			wp_die(
+				esc_html__(
+					'You do not have sufficient permissions to access this page.',
+					'ra-visual-feedback-widget',
+				),
+			);
+		}
+
+		check_admin_referer( self::IMPORT_ACTION );
+
+		$base_max = 10 * 1024 * 1024;
+		$max_size = min( $base_max, wp_max_upload_size() );
+
+		$uploaded     = isset( $_FILES['import_file'] ) && is_array( $_FILES['import_file'] ) ? $_FILES['import_file'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Each $_FILES entry is validated individually below.
+		$upload_error = isset( $uploaded['error'] ) ? absint( $uploaded['error'] ) : UPLOAD_ERR_NO_FILE;
+		$tmp_file     = isset( $uploaded['tmp_name'] ) ? (string) $uploaded['tmp_name'] : '';
+		$file_name    = isset( $uploaded['name'] ) ? sanitize_file_name( wp_unslash( (string) $uploaded['name'] ) ) : '';
+		$file_size    = isset( $uploaded['size'] ) ? absint( $uploaded['size'] ) : 0;
+		$extension    = strtolower( (string) pathinfo( $file_name, PATHINFO_EXTENSION ) );
+
+		if ( UPLOAD_ERR_NO_FILE === $upload_error || '' === $tmp_file || ! is_uploaded_file( $tmp_file ) ) {
+			$this->redirect_with_import_errors(
+				array( esc_html__( 'No file was uploaded. Choose a CSV or JSON file and try again.', 'ra-visual-feedback-widget' ) )
+			);
+		}
+
+		if ( UPLOAD_ERR_OK !== $upload_error ) {
+			$this->redirect_with_import_errors(
+				array( esc_html__( 'The file upload failed. Try again.', 'ra-visual-feedback-widget' ) )
+			);
+		}
+
+		if ( $file_size > $max_size ) {
+			$this->redirect_with_import_errors(
+				array(
+					sprintf(
+						/* translators: %s is the maximum upload size in megabytes. */
+						esc_html__(
+							'The file is larger than the maximum allowed size of %s MB.',
+							'ra-visual-feedback-widget',
+						),
+						esc_html( (string) round( $max_size / 1048576, 1 ) ),
+					),
+				)
+			);
+		}
+
+		if ( ! in_array( $extension, array( 'csv', 'json' ), true ) ) {
+			$this->redirect_with_import_errors(
+				array( esc_html__( 'Unsupported file type. Upload a .csv or .json file.', 'ra-visual-feedback-widget' ) )
+			);
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading the uploaded temp file.
+		$contents = file_get_contents( $tmp_file );
+		if ( false === $contents || '' === trim( (string) $contents ) ) {
+			$this->redirect_with_import_errors(
+				array( esc_html__( 'The uploaded file is empty.', 'ra-visual-feedback-widget' ) )
+			);
+		}
+
+		$rows = RA_Visual_Feedback_Widget_Importer::parse_contents( (string) $contents, $extension );
+		if ( is_wp_error( $rows ) ) {
+			$this->redirect_with_import_errors(
+				array( esc_html( $rows->get_error_message() ) )
+			);
+		}
+
+		$result = RA_Visual_Feedback_Widget_Importer::import_rows( $rows );
+
+		$this->redirect_with_import_errors(
+			array_map(
+				static function ( $error ) {
+					return esc_html( (string) $error );
+				},
+				$result['errors']
+			),
+			$result
+		);
+	}
+
+	/**
+	 * Redirect back to the import page with result counts.
+	 *
+	 * @param array      $errors Import error messages.
+	 * @param array|null $result Import result counts, if any.
+	 * @return void
+	 */
+	protected function redirect_with_import_errors( array $errors, $result = null ): void {
+		if ( ! empty( $errors ) ) {
+			set_transient(
+				'ra_visual_feedback_widget_import_errors_' . get_current_user_id(),
+				$errors,
+				300
+			);
+		}
+
+		$args = array(
+			'rafvw_imported' => 1,
+			'imported'       => 0,
+			'skipped'        => 0,
+			'invalid'        => 0,
+			'replies'        => 0,
+		);
+		if ( is_array( $result ) ) {
+			$args['imported'] = isset( $result['imported'] ) ? absint( $result['imported'] ) : 0;
+			$args['skipped']  = isset( $result['skipped'] ) ? absint( $result['skipped'] ) : 0;
+			$args['invalid']  = isset( $result['invalid'] ) ? absint( $result['invalid'] ) : 0;
+			$args['replies']  = isset( $result['replies_imported'] ) ? absint( $result['replies_imported'] ) : 0;
+		}
+
+		wp_safe_redirect(
+			add_query_arg(
+				$args,
+				admin_url( 'admin.php?page=' . self::MENU_SLUG . '-import' )
+			)
+		);
+		exit;
 	}
 
 	/**
@@ -173,6 +450,8 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 						);
 						// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only listing filter.
 						$status = isset( $_REQUEST['status'] ) ? sanitize_key( wp_unslash( (string) $_REQUEST['status'] ) ) : '';
+						// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only listing filter.
+						$priority_filter = isset( $_REQUEST['priority'] ) ? sanitize_key( wp_unslash( (string) $_REQUEST['priority'] ) ) : '';
 						?>
 						<label class="screen-reader-text" for="rafvw-thread-status-filter">
 							<?php esc_html_e( 'Filter by status', 'ra-visual-feedback-widget' ); ?>
@@ -181,6 +460,15 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 							<option value=""><?php esc_html_e( 'All statuses', 'ra-visual-feedback-widget' ); ?></option>
 							<option value="open" <?php selected( $status, 'open' ); ?>><?php esc_html_e( 'Open', 'ra-visual-feedback-widget' ); ?></option>
 							<option value="resolved" <?php selected( $status, 'resolved' ); ?>><?php esc_html_e( 'Resolved', 'ra-visual-feedback-widget' ); ?></option>
+						</select>
+						<label class="screen-reader-text" for="rafvw-thread-priority-filter">
+							<?php esc_html_e( 'Filter by priority', 'ra-visual-feedback-widget' ); ?>
+						</label>
+						<select id="rafvw-thread-priority-filter" name="priority">
+							<option value=""><?php esc_html_e( 'All priorities', 'ra-visual-feedback-widget' ); ?></option>
+							<option value="normal" <?php selected( $priority_filter, 'normal' ); ?>><?php esc_html_e( 'Normal', 'ra-visual-feedback-widget' ); ?></option>
+							<option value="important" <?php selected( $priority_filter, 'important' ); ?>><?php esc_html_e( 'Important', 'ra-visual-feedback-widget' ); ?></option>
+							<option value="high" <?php selected( $priority_filter, 'high' ); ?>><?php esc_html_e( 'High', 'ra-visual-feedback-widget' ); ?></option>
 						</select>
 						<?php submit_button( esc_html__( 'Filter', 'ra-visual-feedback-widget' ), 'secondary', '', false ); ?>
 					</div>
@@ -203,6 +491,7 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 		$messages = array(
 			'resolved'  => esc_html__( 'Thread resolved.', 'ra-visual-feedback-widget' ),
 			'reopened'  => esc_html__( 'Thread reopened.', 'ra-visual-feedback-widget' ),
+			'priority'  => esc_html__( 'Thread priority updated.', 'ra-visual-feedback-widget' ),
 			'missing'   => esc_html__( 'That feedback thread no longer exists.', 'ra-visual-feedback-widget' ),
 			'forbidden' => esc_html__( 'You are not permitted to perform that action.', 'ra-visual-feedback-widget' ),
 		);
@@ -339,6 +628,7 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 		$notice_messages = array(
 			'resolved'  => esc_html__( 'Thread resolved.', 'ra-visual-feedback-widget' ),
 			'reopened'  => esc_html__( 'Thread reopened.', 'ra-visual-feedback-widget' ),
+			'priority'  => esc_html__( 'Thread priority updated.', 'ra-visual-feedback-widget' ),
 			'forbidden' => esc_html__( 'You are not permitted to perform that action.', 'ra-visual-feedback-widget' ),
 		);
 
@@ -468,6 +758,21 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 								<a class="button" href="<?php echo esc_url( $this->get_thread_action_url( $thread_id, $is_resolved ? 'reopen' : 'resolve' ) ); ?>">
 									<?php echo $is_resolved ? esc_html__( 'Reopen Thread', 'ra-visual-feedback-widget' ) : esc_html__( 'Resolve Thread', 'ra-visual-feedback-widget' ); ?>
 								</a>
+							</p>
+							<p>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+									<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>" />
+									<input type="hidden" name="thread_action" value="priority" />
+									<input type="hidden" name="thread" value="<?php echo esc_attr( $thread_id ); ?>" />
+									<?php wp_nonce_field( self::ACTION . '_' . $thread_id ); ?>
+									<label for="rafvw-thread-priority"><?php esc_html_e( 'Priority', 'ra-visual-feedback-widget' ); ?></label>
+									<select id="rafvw-thread-priority" name="priority">
+										<option value="normal" <?php selected( isset( $thread['priority'] ) ? (string) $thread['priority'] : 'normal', 'normal' ); ?>><?php esc_html_e( 'Normal', 'ra-visual-feedback-widget' ); ?></option>
+										<option value="important" <?php selected( isset( $thread['priority'] ) ? (string) $thread['priority'] : 'normal', 'important' ); ?>><?php esc_html_e( 'Important', 'ra-visual-feedback-widget' ); ?></option>
+										<option value="high" <?php selected( isset( $thread['priority'] ) ? (string) $thread['priority'] : 'normal', 'high' ); ?>><?php esc_html_e( 'High', 'ra-visual-feedback-widget' ); ?></option>
+									</select>
+									<?php submit_button( esc_html__( 'Set Priority', 'ra-visual-feedback-widget' ), 'secondary', '', false ); ?>
+								</form>
 							</p>
 							<?php if ( current_user_can( self::DELETE_CAPABILITY ) ) { ?>
 								<p>
@@ -619,6 +924,8 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 			check_admin_referer( self::ACTION . '_' . $thread_id );
 		} elseif ( 'reopen' === $thread_action && $thread_id > 0 ) {
 			check_admin_referer( self::ACTION . '_' . $thread_id );
+		} elseif ( 'priority' === $thread_action && $thread_id > 0 ) {
+			check_admin_referer( self::ACTION . '_' . $thread_id );
 		} else {
 			// Bulk actions arrive on the list form (GET), so they are verified here.
 			check_admin_referer( self::ACTION . '_bulk' );
@@ -650,6 +957,19 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 
 			$this->update_thread_status( $thread_id, 'open' );
 			$this->redirect_with_notice( 'reopened', $thread_id );
+		}
+
+		if ( 'priority' === $thread_action ) {
+			if ( ! current_user_can( self::CAPABILITY ) ) {
+				$this->redirect_with_notice( 'forbidden', $redirect_thread_id );
+			}
+
+			$priority_raw = isset( $_REQUEST['priority'] ) ? sanitize_key( wp_unslash( (string) $_REQUEST['priority'] ) ) : null;
+			$priority     = RA_Visual_Feedback_Widget_Plugin::sanitize_priority( $priority_raw );
+			if ( null !== $priority ) {
+				$this->update_thread_priority( $thread_id, $priority );
+			}
+			$this->redirect_with_notice( 'priority', $thread_id );
 		}
 
 		if ( 'delete' === $thread_action ) {
@@ -688,6 +1008,28 @@ class RA_Visual_Feedback_Widget_Threads_Admin {
 
 		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
 		exit;
+	}
+
+	/**
+	 * Update a thread's priority.
+	 *
+	 * @param int    $thread_id Thread ID.
+	 * @param string $priority  New priority.
+	 * @return void
+	 */
+	protected function update_thread_priority( int $thread_id, string $priority ): void {
+		global $wpdb;
+
+		$wpdb->update(
+			RA_Visual_Feedback_Widget_Activator::get_feedback_table_name(),
+			array(
+				'priority'   => $priority,
+				'updated_at' => current_time( 'mysql' ),
+			),
+			array( 'id' => $thread_id ),
+			array( '%s', '%s' ),
+			array( '%d' ),
+		);
 	}
 
 	/**

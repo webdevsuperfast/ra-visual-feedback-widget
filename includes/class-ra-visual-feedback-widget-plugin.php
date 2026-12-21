@@ -59,6 +59,12 @@ class RA_Visual_Feedback_Widget_Plugin {
 	 * @var string
 	 */
 	const NONCE_ACTION = 'ra_visual_feedback_widget_feedback_action';
+	/**
+	 * Guest access cookie name.
+	 *
+	 * @var string
+	 */
+	const GUEST_ACCESS_COOKIE = 'ra_visual_feedback_guest_access';
 
 
 	/**
@@ -128,8 +134,11 @@ class RA_Visual_Feedback_Widget_Plugin {
 			'clickup_folder_id'          => '',
 			'clickup_folder_name'        => '',
 			'clickup_list_name'          => '',
+			'akismet_enabled'            => 1,
+			'banned_phrases'             => '',
 
 			'guest_url_param'            => '',
+			'guest_cookie_days'          => 30,
 		);
 	}
 
@@ -148,7 +157,7 @@ class RA_Visual_Feedback_Widget_Plugin {
 		$settings['auto_inject']                = empty( $settings['auto_inject'] ) ? 0 : 1;
 		$settings['auth_rule']                  = in_array(
 			$settings['auth_rule'],
-			array( 'authenticated', 'guests' ),
+			array( 'authenticated', 'guests', 'guests_view' ),
 			true,
 		)
 			? $settings['auth_rule']
@@ -205,6 +214,15 @@ class RA_Visual_Feedback_Widget_Plugin {
 
 		$settings['guest_url_param'] = isset( $settings['guest_url_param'] )
 			? sanitize_text_field( (string) $settings['guest_url_param'] )
+			: '';
+
+		$settings['guest_cookie_days'] = isset( $settings['guest_cookie_days'] )
+			? max( 0, min( 3650, (int) $settings['guest_cookie_days'] ) )
+			: 30;
+
+		$settings['akismet_enabled'] = empty( $settings['akismet_enabled'] ) ? 0 : 1;
+		$settings['banned_phrases']  = isset( $settings['banned_phrases'] )
+			? sanitize_textarea_field( (string) $settings['banned_phrases'] )
 			: '';
 
 		return $settings;
@@ -276,6 +294,97 @@ class RA_Visual_Feedback_Widget_Plugin {
 	}
 
 	/**
+	 * Check whether current viewer can post feedback.
+	 *
+	 * Guests may post only in the "guests" auth rule. In the
+	 * "authenticated" and "guests_view" rules posting requires a login,
+	 * while "guests_view" still allows guests to view threads.
+	 *
+	 * @return bool
+	 */
+	public static function viewer_can_comment(): bool {
+		$settings = self::get_settings();
+
+		if ( 'guests' === $settings['auth_rule'] ) {
+			return self::viewer_can_access();
+		}
+
+		return is_user_logged_in();
+	}
+
+	/**
+	 * Get the expected guest access cookie value for the current gate.
+	 *
+	 * @return string Empty when no guest gate is configured.
+	 */
+	public static function get_guest_access_cookie_value(): string {
+		$gate = self::get_guest_access_param();
+
+		if ( null === $gate ) {
+			return '';
+		}
+
+		list( $name, $expected ) = $gate;
+
+		return hash_hmac( 'sha256', $name . '=' . $expected, wp_salt() );
+	}
+
+	/**
+	 * Check whether the current request carries a valid guest access cookie.
+	 *
+	 * @return bool
+	 */
+	public static function has_guest_access_cookie(): bool {
+		$expected = self::get_guest_access_cookie_value();
+
+		if ( '' === $expected ) {
+			return false;
+		}
+
+		if ( ! isset( $_COOKIE[ self::GUEST_ACCESS_COOKIE ] ) ) {
+			return false;
+		}
+
+		$cookie = sanitize_text_field(
+			wp_unslash( $_COOKIE[ self::GUEST_ACCESS_COOKIE ] ),
+		);
+
+		return hash_equals( $expected, $cookie );
+	}
+
+	/**
+	 * Persist a valid guest token visit in a cookie.
+	 *
+	 * @return void
+	 */
+	public static function maybe_set_guest_access_cookie(): void {
+		$days = (int) self::get_setting( 'guest_cookie_days' );
+
+		if ( $days <= 0 ) {
+			return;
+		}
+
+		$value = self::get_guest_access_cookie_value();
+
+		if ( '' === $value || headers_sent() ) {
+			return;
+		}
+
+		setcookie(
+			self::GUEST_ACCESS_COOKIE,
+			$value,
+			array(
+				'expires'  => time() + ( $days * DAY_IN_SECONDS ),
+				'path'     => defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/',
+				'domain'   => defined( 'COOKIE_DOMAIN' ) ? COOKIE_DOMAIN : '',
+				'secure'   => is_ssl(),
+				'httponly' => true,
+				'samesite' => 'Lax',
+			)
+		);
+	}
+
+	/**
 	 * Check whether current viewer can access plugin UI.
 	 *
 	 * @return bool
@@ -299,6 +408,12 @@ class RA_Visual_Feedback_Widget_Plugin {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only guest access token, no state change.
 		if ( self::has_guest_access_token( wp_unslash( $_GET ) ) ) {
+			self::maybe_set_guest_access_cookie();
+
+			return true;
+		}
+
+		if ( self::has_guest_access_cookie() ) {
 			return true;
 		}
 
@@ -312,12 +427,44 @@ class RA_Visual_Feedback_Widget_Plugin {
 				parse_str( $referer_query, $referer_params );
 
 				if ( self::has_guest_access_token( $referer_params ) ) {
+					self::maybe_set_guest_access_cookie();
+
 					return true;
 				}
 			}
 		}
 
 		return false;
+	}
+
+	/**
+	 * Check whether current viewer can edit or delete a comment row.
+	 *
+	 * The comment author (when logged in) or a user with `edit_posts`
+	 * may manage the comment. Guest comments have no verified owner,
+	 * so guests can never manage comments.
+	 *
+	 * @param array<string, mixed>|object $comment Comment row.
+	 * @return bool
+	 */
+	public static function viewer_can_manage_comment( $comment ): bool {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+
+		if ( current_user_can( 'edit_posts' ) ) {
+			return true;
+		}
+
+		$author_user_id = 0;
+
+		if ( is_array( $comment ) && isset( $comment['author_user_id'] ) ) {
+			$author_user_id = (int) $comment['author_user_id'];
+		} elseif ( is_object( $comment ) && isset( $comment->author_user_id ) ) {
+			$author_user_id = (int) $comment->author_user_id;
+		}
+
+		return $author_user_id > 0 && get_current_user_id() === $author_user_id;
 	}
 
 	/**
@@ -407,6 +554,24 @@ class RA_Visual_Feedback_Widget_Plugin {
 		$normalized = self::normalize_page_url( $url );
 
 		return '' === $normalized ? '' : md5( $normalized );
+	}
+
+	/**
+	 * Sanitize a thread priority value.
+	 *
+	 * @param mixed $priority Raw priority value.
+	 * @return string|null One of 'normal', 'important', 'high', or null when invalid.
+	 */
+	public static function sanitize_priority( $priority ) {
+		if ( ! is_string( $priority ) ) {
+			return null;
+		}
+
+		$priority = sanitize_key( $priority );
+
+		return in_array( $priority, array( 'normal', 'important', 'high' ), true )
+			? $priority
+			: null;
 	}
 
 	/**

@@ -9,6 +9,7 @@ export interface WidgetConfig {
     displayName?: string;
   };
   permissions: {
+    canView: boolean;
     canComment: boolean;
   };
   upload?: {
@@ -37,6 +38,7 @@ export interface ThreadAuthor {
 export interface Thread {
   id: number;
   status: 'open' | 'resolved';
+  priority?: 'normal' | 'important' | 'high';
   content: string;
   contentIsHtml?: boolean;
   selector: string;
@@ -52,10 +54,14 @@ export interface Thread {
   screenshotUri?: string;
   deviceContext?: string;
   canResolve?: boolean;
+  canEdit?: boolean;
 }
 
 export interface Reply {
   id: number;
+  feedbackId?: number;
+  parentId?: number;
+  canEdit?: boolean;
   content: string;
   contentIsHtml?: boolean;
   author: ThreadAuthor;
@@ -97,6 +103,9 @@ export interface WidgetState {
   guestName: string;
   guestEmail: string;
   replyParentId: number;
+  editingThreadContent: boolean;
+  editingReplyId: number;
+  listPage: number;
   attachmentFile: File | null;
   pendingAttachment: AttachmentData | null;
   uploadingAttachment: boolean;

@@ -58,6 +58,7 @@ class RA_Visual_Feedback_Widget_Activator {
 		self::migrate_clickup_columns();
 		self::migrate_device_context_column();
 		self::migrate_screenshot_column();
+		self::migrate_priority_column();
 	}
 
 	/**
@@ -246,6 +247,34 @@ class RA_Visual_Feedback_Widget_Activator {
 	}
 
 	/**
+	 * Add priority column to feedbacks table.
+	 *
+	 * @return void
+	 */
+	protected static function migrate_priority_column(): void {
+		global $wpdb;
+
+		$feedback_table     = self::get_feedback_table_name();
+		$feedback_cols      = $wpdb->get_results(
+			$wpdb->prepare( 'SHOW COLUMNS FROM %i', $feedback_table ),
+		);
+		$feedback_col_names = array();
+		foreach ( $feedback_cols as $col ) {
+			$col_data             = (array) $col;
+			$feedback_col_names[] = $col_data['Field'];
+		}
+
+		if ( ! in_array( 'priority', $feedback_col_names, true ) ) {
+			$wpdb->query(
+				$wpdb->prepare(
+					"ALTER TABLE %i ADD COLUMN priority varchar(20) NOT NULL DEFAULT 'normal' AFTER status",
+					$feedback_table,
+				),
+			);
+		}
+	}
+
+	/**
 	 * Get feedback table name.
 	 *
 	 * @return string
@@ -300,6 +329,7 @@ class RA_Visual_Feedback_Widget_Activator {
 			attachment_id varchar(255) DEFAULT NULL,
 			screenshot_uri longtext NULL,
 			status varchar(20) NOT NULL DEFAULT 'open',
+			priority varchar(20) NOT NULL DEFAULT 'normal',
 			device_context varchar(50) NOT NULL DEFAULT '',
 			created_at datetime NOT NULL,
 			updated_at datetime NOT NULL,

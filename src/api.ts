@@ -137,3 +137,53 @@ export function resolveThreadRequest(config: WidgetConfig, threadId: number): Pr
     body: JSON.stringify({}),
   });
 }
+
+export function updateThreadRequest(
+  config: WidgetConfig,
+  threadId: number,
+  content?: string,
+  priority?: Thread['priority']
+): Promise<Thread> {
+  const body: { content?: string; priority?: string } = {};
+  if (typeof content === 'string') {
+    body.content = content;
+  }
+  if (typeof priority === 'string') {
+    body.priority = priority;
+  }
+  return apiRequest(config, 'threads/' + threadId, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteThreadRequest(
+  config: WidgetConfig,
+  threadId: number
+): Promise<{ id: number; deleted: boolean }> {
+  return apiRequest(config, 'threads/' + threadId, {
+    method: 'DELETE',
+  });
+}
+
+export function updateReplyRequest(
+  config: WidgetConfig,
+  threadId: number,
+  replyId: number,
+  content: string
+): Promise<Thread> {
+  return apiRequest(config, 'threads/' + threadId + '/replies/' + replyId, {
+    method: 'PATCH',
+    body: JSON.stringify({ content: content }),
+  });
+}
+
+export function deleteReplyRequest(
+  config: WidgetConfig,
+  threadId: number,
+  replyId: number
+): Promise<Thread> {
+  return apiRequest(config, 'threads/' + threadId + '/replies/' + replyId, {
+    method: 'DELETE',
+  });
+}

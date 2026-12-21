@@ -55,6 +55,12 @@ export async function initRichTextEditorsIn(refs: WidgetRefs, container: HTMLEle
       },
     });
 
+    const initialContent = editorElement.getAttribute('data-initial-content');
+
+    if (initialContent) {
+      quill.root.innerHTML = initialContent;
+    }
+
     const editorRoot = editorElement.querySelector('.ql-editor');
 
     if (editorRoot) {

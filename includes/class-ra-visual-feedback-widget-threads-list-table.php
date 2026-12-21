@@ -49,13 +49,14 @@ class RA_Visual_Feedback_Widget_Threads_List_Table extends WP_List_Table {
 	 */
 	public function get_columns() {
 		return array(
-			'cb'      => '<input type="checkbox" />',
-			'content' => esc_html__( 'Feedback', 'ra-visual-feedback-widget' ),
-			'page'    => esc_html__( 'Page', 'ra-visual-feedback-widget' ),
-			'author'  => esc_html__( 'Author', 'ra-visual-feedback-widget' ),
-			'status'  => esc_html__( 'Status', 'ra-visual-feedback-widget' ),
-			'replies' => esc_html__( 'Replies', 'ra-visual-feedback-widget' ),
-			'created' => esc_html__( 'Submitted', 'ra-visual-feedback-widget' ),
+			'cb'       => '<input type="checkbox" />',
+			'content'  => esc_html__( 'Feedback', 'ra-visual-feedback-widget' ),
+			'page'     => esc_html__( 'Page', 'ra-visual-feedback-widget' ),
+			'author'   => esc_html__( 'Author', 'ra-visual-feedback-widget' ),
+			'status'   => esc_html__( 'Status', 'ra-visual-feedback-widget' ),
+			'priority' => esc_html__( 'Priority', 'ra-visual-feedback-widget' ),
+			'replies'  => esc_html__( 'Replies', 'ra-visual-feedback-widget' ),
+			'created'  => esc_html__( 'Submitted', 'ra-visual-feedback-widget' ),
 		);
 	}
 
@@ -66,8 +67,9 @@ class RA_Visual_Feedback_Widget_Threads_List_Table extends WP_List_Table {
 	 */
 	protected function get_sortable_columns() {
 		return array(
-			'status'  => array( 'status', false ),
-			'created' => array( 'created_at', true ),
+			'status'   => array( 'status', false ),
+			'priority' => array( 'priority', false ),
+			'created'  => array( 'created_at', true ),
 		);
 	}
 
@@ -319,6 +321,28 @@ class RA_Visual_Feedback_Widget_Threads_List_Table extends WP_List_Table {
 	}
 
 	/**
+	 * Priority column.
+	 *
+	 * @param array<string, mixed> $item Row.
+	 * @return string
+	 */
+	protected function column_priority( $item ) {
+		$priority = isset( $item['priority'] ) ? (string) $item['priority'] : 'normal';
+		$labels   = array(
+			'normal'    => esc_html__( 'Normal', 'ra-visual-feedback-widget' ),
+			'important' => esc_html__( 'Important', 'ra-visual-feedback-widget' ),
+			'high'      => esc_html__( 'High', 'ra-visual-feedback-widget' ),
+		);
+		$label    = $labels[ $priority ] ?? $labels['normal'];
+
+		return sprintf(
+			'<span class="rafvw-priority rafvw-priority--%1$s">%2$s</span>',
+			esc_attr( $priority ),
+			$label,
+		);
+	}
+
+	/**
 	 * Status column.
 	 *
 	 * @param array<string, mixed> $item Row.
@@ -392,13 +416,15 @@ class RA_Visual_Feedback_Widget_Threads_List_Table extends WP_List_Table {
 		$replies_table  = RA_Visual_Feedback_Widget_Activator::get_replies_table_name();
 
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only listing filters; bulk actions are nonce-checked in the admin controller.
-		$search  = isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( (string) $_REQUEST['s'] ) ) : '';
-		$status  = isset( $_REQUEST['status'] ) ? sanitize_key( wp_unslash( (string) $_REQUEST['status'] ) ) : '';
-		$orderby = isset( $_REQUEST['orderby'] ) ? sanitize_key( wp_unslash( (string) $_REQUEST['orderby'] ) ) : 'created_at';
-		$order   = isset( $_REQUEST['order'] ) ? strtoupper( sanitize_key( wp_unslash( (string) $_REQUEST['order'] ) ) ) : 'DESC';
+		$search = isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( (string) $_REQUEST['s'] ) ) : '';
+		$status = isset( $_REQUEST['status'] ) ? sanitize_key( wp_unslash( (string) $_REQUEST['status'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only listing filter.
+		$priority = isset( $_REQUEST['priority'] ) ? sanitize_key( wp_unslash( (string) $_REQUEST['priority'] ) ) : '';
+		$orderby  = isset( $_REQUEST['orderby'] ) ? sanitize_key( wp_unslash( (string) $_REQUEST['orderby'] ) ) : 'created_at';
+		$order    = isset( $_REQUEST['order'] ) ? strtoupper( sanitize_key( wp_unslash( (string) $_REQUEST['order'] ) ) ) : 'DESC';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		$allowed_orderby = array( 'id', 'created_at', 'updated_at', 'status' );
+		$allowed_orderby = array( 'id', 'created_at', 'updated_at', 'status', 'priority' );
 		$orderby         = in_array( $orderby, $allowed_orderby, true ) ? $orderby : 'created_at';
 		$order           = 'ASC' === $order ? 'ASC' : 'DESC';
 
@@ -414,6 +440,11 @@ class RA_Visual_Feedback_Widget_Threads_List_Table extends WP_List_Table {
 		if ( in_array( $status, array( 'open', 'resolved' ), true ) ) {
 			$where   .= ' AND status = %s';
 			$params[] = $status;
+		}
+
+		if ( in_array( $priority, array( 'normal', 'important', 'high' ), true ) ) {
+			$where   .= ' AND priority = %s';
+			$params[] = $priority;
 		}
 
 		$per_page     = self::PER_PAGE;

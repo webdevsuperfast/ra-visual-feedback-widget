@@ -117,7 +117,8 @@ class RA_Visual_Feedback_Widget_Frontend {
 					: '',
 			),
 			'permissions'  => array(
-				'canComment' => RA_Visual_Feedback_Widget_Plugin::viewer_can_access(),
+				'canView'    => RA_Visual_Feedback_Widget_Plugin::viewer_can_access(),
+				'canComment' => RA_Visual_Feedback_Widget_Plugin::viewer_can_comment(),
 			),
 			'upload'       => array(
 				'maxSize'      => RA_Visual_Feedback_Widget_Plugin::get_max_upload_size(),
@@ -146,6 +147,22 @@ class RA_Visual_Feedback_Widget_Frontend {
 				),
 				'open'                 => esc_html__(
 					'Open',
+					'ra-visual-feedback-widget',
+				),
+				'priorityNormal'       => esc_html__(
+					'Normal',
+					'ra-visual-feedback-widget',
+				),
+				'priorityImportant'    => esc_html__(
+					'Important',
+					'ra-visual-feedback-widget',
+				),
+				'priorityHigh'         => esc_html__(
+					'High priority',
+					'ra-visual-feedback-widget',
+				),
+				'priorityUpdated'      => esc_html__(
+					'Priority updated.',
 					'ra-visual-feedback-widget',
 				),
 				'newComment'           => esc_html__(
@@ -198,6 +215,19 @@ class RA_Visual_Feedback_Widget_Frontend {
 				),
 				'noThreads'            => esc_html__(
 					'No feedback on this page yet.',
+					'ra-visual-feedback-widget',
+				),
+				'previousPage'         => esc_html__(
+					'Previous',
+					'ra-visual-feedback-widget',
+				),
+				'nextPage'             => esc_html__(
+					'Next',
+					'ra-visual-feedback-widget',
+				),
+				// translators: %1$s is the current page number, %2$s is the total number of pages.
+				'pageOf'               => esc_html__(
+					'Page %1$s of %2$s',
 					'ra-visual-feedback-widget',
 				),
 				'guestName'            => esc_html__(
@@ -298,6 +328,46 @@ class RA_Visual_Feedback_Widget_Frontend {
 				),
 				'networkError'         => esc_html__(
 					'Request failed. Please try again.',
+					'ra-visual-feedback-widget',
+				),
+				'loginRequired'        => esc_html__(
+					'Log in to add comments.',
+					'ra-visual-feedback-widget',
+				),
+				'edit'                 => esc_html__(
+					'Edit',
+					'ra-visual-feedback-widget',
+				),
+				'delete'               => esc_html__(
+					'Delete',
+					'ra-visual-feedback-widget',
+				),
+				'editComment'          => esc_html__(
+					'Edit comment',
+					'ra-visual-feedback-widget',
+				),
+				'saveChanges'          => esc_html__(
+					'Save changes',
+					'ra-visual-feedback-widget',
+				),
+				'confirmDeleteThread'  => esc_html__(
+					'Delete this thread and all its replies?',
+					'ra-visual-feedback-widget',
+				),
+				'confirmDeleteReply'   => esc_html__(
+					'Delete this reply and its nested replies?',
+					'ra-visual-feedback-widget',
+				),
+				'commentUpdated'       => esc_html__(
+					'Comment updated.',
+					'ra-visual-feedback-widget',
+				),
+				'commentDeleted'       => esc_html__(
+					'Comment deleted.',
+					'ra-visual-feedback-widget',
+				),
+				'cannotEdit'           => esc_html__(
+					'You are not allowed to edit or delete this comment.',
 					'ra-visual-feedback-widget',
 				),
 				'viewThread'           => esc_html__(

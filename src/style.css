@@ -746,6 +746,34 @@ body:has(.ra-visual-feedback-root) {
     gap: 12px;
 }
 
+.ra-visual-feedback-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.ra-visual-feedback-pagination-button {
+    padding: 8px 14px;
+    border: 1px solid var(--ra-visual-feedback-border);
+    border-radius: 999px;
+    background: var(--ra-visual-feedback-bg-strong);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.ra-visual-feedback-pagination-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.ra-visual-feedback-pagination-status {
+    font-size: 13px;
+    opacity: 0.8;
+}
+
 .ra-visual-feedback-thread-card,
 .ra-visual-feedback-thread-detail,
 .ra-visual-feedback-reply-card {
@@ -809,6 +837,50 @@ body:has(.ra-visual-feedback-root) {
 .ra-visual-feedback-status--resolved {
     background: var(--ra-visual-feedback-success-soft);
     color: var(--ra-visual-feedback-success);
+}
+.ra-visual-feedback-priority {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.ra-visual-feedback-priority--important {
+    background: rgba(217, 119, 6, 0.14);
+    color: #b45309;
+}
+
+.ra-visual-feedback-priority--high {
+    background: var(--ra-visual-feedback-danger-soft);
+    color: var(--ra-visual-feedback-danger);
+}
+
+.ra-visual-feedback-priority-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.ra-visual-feedback-priority-button {
+    padding: 5px 10px;
+    border: 1px solid var(--ra-visual-feedback-border);
+    border-radius: 999px;
+    background: var(--ra-visual-feedback-surface);
+    color: var(--ra-visual-feedback-text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ra-visual-feedback-priority-button.is-active {
+    border-color: var(--ra-visual-feedback-accent);
+    background: var(--ra-visual-feedback-accent-soft);
+    color: var(--ra-visual-feedback-accent-strong);
 }
 
 .ra-visual-feedback-thread-content,

@@ -44,6 +44,10 @@ require_once RA_VISUAL_FEEDBACK_WIDGET_PATH .
 require_once RA_VISUAL_FEEDBACK_WIDGET_PATH .
 	'includes/class-ra-visual-feedback-widget-clickup.php';
 require_once RA_VISUAL_FEEDBACK_WIDGET_PATH .
+	'includes/class-ra-visual-feedback-widget-spam-guard.php';
+require_once RA_VISUAL_FEEDBACK_WIDGET_PATH .
+	'includes/class-ra-visual-feedback-widget-importer.php';
+require_once RA_VISUAL_FEEDBACK_WIDGET_PATH .
 	'includes/class-ra-visual-feedback-widget-asset-loader.php';
 
 $ra_visual_feedback_widget_autoload = RA_VISUAL_FEEDBACK_WIDGET_PATH . 'vendor/autoload.php';

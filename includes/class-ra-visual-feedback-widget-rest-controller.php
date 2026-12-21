@@ -15,6 +15,7 @@ require_once __DIR__ . '/class-ra-visual-feedback-widget-plugin.php';
 require_once __DIR__ . '/class-ra-visual-feedback-widget-activator.php';
 require_once __DIR__ . '/class-ra-visual-feedback-widget-notifier.php';
 require_once __DIR__ . '/class-ra-visual-feedback-widget-clickup.php';
+require_once __DIR__ . '/class-ra-visual-feedback-widget-spam-guard.php';
 
 /**
  * REST controller for visual feedback data.
@@ -68,6 +69,40 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 						'methods'             => WP_REST_Server::CREATABLE,
 						'callback'            => array( $this, 'create_reply' ),
 						'permission_callback' => array( $this, 'can_create_reply' ),
+					),
+				)
+			);
+
+			register_rest_route(
+				$namespace,
+				'/threads/(?P<id>\d+)',
+				array(
+					array(
+						'methods'             => WP_REST_Server::EDITABLE,
+						'callback'            => array( $this, 'update_thread' ),
+						'permission_callback' => array( $this, 'can_manage_thread' ),
+					),
+					array(
+						'methods'             => WP_REST_Server::DELETABLE,
+						'callback'            => array( $this, 'delete_thread' ),
+						'permission_callback' => array( $this, 'can_manage_thread' ),
+					),
+				)
+			);
+
+			register_rest_route(
+				$namespace,
+				'/threads/(?P<id>\d+)/replies/(?P<reply_id>\d+)',
+				array(
+					array(
+						'methods'             => WP_REST_Server::EDITABLE,
+						'callback'            => array( $this, 'update_reply' ),
+						'permission_callback' => array( $this, 'can_manage_reply' ),
+					),
+					array(
+						'methods'             => WP_REST_Server::DELETABLE,
+						'callback'            => array( $this, 'delete_reply' ),
+						'permission_callback' => array( $this, 'can_manage_reply' ),
 					),
 				)
 			);
@@ -253,7 +288,24 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 			return $nonce_check;
 		}
 
-		return $this->can_view_threads();
+		$view_check = $this->can_view_threads();
+
+		if ( is_wp_error( $view_check ) ) {
+			return $view_check;
+		}
+
+		if ( ! RA_Visual_Feedback_Widget_Plugin::viewer_can_comment() ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_login_required',
+				esc_html__(
+					'You must be logged in to add comments.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 403 ),
+			);
+		}
+
+		return true;
 	}
 
 	/**
@@ -271,7 +323,24 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 			return $nonce_check;
 		}
 
-		return $this->can_view_threads();
+		$view_check = $this->can_view_threads();
+
+		if ( is_wp_error( $view_check ) ) {
+			return $view_check;
+		}
+
+		if ( ! RA_Visual_Feedback_Widget_Plugin::viewer_can_comment() ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_login_required',
+				esc_html__(
+					'You must be logged in to add comments.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 403 ),
+			);
+		}
+
+		return true;
 	}
 
 	/**
@@ -314,6 +383,92 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Check permission to edit or delete a thread comment.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return true|WP_Error
+	 */
+	public function can_manage_thread( WP_REST_Request $request ) {
+		$nonce_check = RA_Visual_Feedback_Widget_Plugin::verify_request_nonce(
+			$request,
+		);
+
+		if ( is_wp_error( $nonce_check ) ) {
+			return $nonce_check;
+		}
+
+		$thread = $this->get_feedback_row( (int) $request['id'] );
+
+		if ( empty( $thread ) ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_not_found',
+				esc_html__(
+					'Thread not found.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 404 ),
+			);
+		}
+
+		if ( ! RA_Visual_Feedback_Widget_Plugin::viewer_can_manage_comment( $thread ) ) {
+			return $this->cannot_manage_error();
+		}
+
+		return true;
+	}
+
+	/**
+	 * Check permission to edit or delete a reply comment.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return true|WP_Error
+	 */
+	public function can_manage_reply( WP_REST_Request $request ) {
+		$nonce_check = RA_Visual_Feedback_Widget_Plugin::verify_request_nonce(
+			$request,
+		);
+
+		if ( is_wp_error( $nonce_check ) ) {
+			return $nonce_check;
+		}
+
+		$reply = $this->get_reply_row( (int) $request['reply_id'] );
+
+		if ( empty( $reply ) || (int) $reply['feedback_id'] !== (int) $request['id'] ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_reply_not_found',
+				esc_html__(
+					'Reply not found.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 404 ),
+			);
+		}
+
+		if ( ! RA_Visual_Feedback_Widget_Plugin::viewer_can_manage_comment( $reply ) ) {
+			return $this->cannot_manage_error();
+		}
+
+		return true;
+	}
+
+	/**
+	 * Build the cannot-manage-comment error.
+	 *
+	 * @return WP_Error
+	 */
+	protected function cannot_manage_error(): WP_Error {
+		return new WP_Error(
+			'ra_visual_feedback_widget_cannot_manage',
+			esc_html__(
+				'You are not allowed to edit or delete this comment.',
+				'ra-visual-feedback-widget',
+			),
+			array( 'status' => 403 ),
+		);
 	}
 
 	/**
@@ -400,6 +555,19 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 				),
 				array( 'status' => 400 ),
 			);
+		}
+
+		$spam_check = RA_Visual_Feedback_Widget_Spam_Guard::check_submission(
+			array(
+				'content'      => $content,
+				'author_name'  => $actor['name'],
+				'author_email' => $actor['email'],
+				'page_url'     => $page_url,
+			)
+		);
+
+		if ( is_wp_error( $spam_check ) ) {
+			return $spam_check;
 		}
 
 		$attachment_url = (string) $request->get_param( 'attachment_url' );
@@ -583,6 +751,19 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 			);
 		}
 
+		$spam_check = RA_Visual_Feedback_Widget_Spam_Guard::check_submission(
+			array(
+				'content'      => $content,
+				'author_name'  => $actor['name'],
+				'author_email' => $actor['email'],
+				'page_url'     => isset( $thread['page_url'] ) ? (string) $thread['page_url'] : '',
+			)
+		);
+
+		if ( is_wp_error( $spam_check ) ) {
+			return $spam_check;
+		}
+
 		$attachment_url = (string) $request->get_param( 'attachment_url' );
 		$attachment_id  = (int) $request->get_param( 'attachment_id' );
 		$screenshot_uri = RA_Visual_Feedback_Widget_Plugin::sanitize_screenshot_uri(
@@ -746,6 +927,324 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 	}
 
 	/**
+	 * Update thread comment content.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function update_thread( WP_REST_Request $request ) {
+		global $wpdb;
+
+		$thread_id = (int) $request['id'];
+		$thread    = $this->get_feedback_row( $thread_id );
+
+		if ( empty( $thread ) ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_not_found',
+				esc_html__(
+					'Thread not found.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 404 ),
+			);
+		}
+
+		$content_param  = $request->get_param( 'content' );
+		$priority_param = $request->get_param( 'priority' );
+
+		$content = null;
+		if ( null !== $content_param ) {
+			$content = RA_Visual_Feedback_Widget_Plugin::sanitize_comment_content(
+				(string) $content_param,
+			);
+
+			if ( '' === $content ) {
+				return new WP_Error(
+					'ra_visual_feedback_widget_empty_content',
+					esc_html__(
+						'Comment content is required.',
+						'ra-visual-feedback-widget',
+					),
+					array( 'status' => 400 ),
+				);
+			}
+		}
+
+		$priority = null;
+		if ( null !== $priority_param ) {
+			$priority = RA_Visual_Feedback_Widget_Plugin::sanitize_priority( $priority_param );
+
+			if ( null === $priority ) {
+				return new WP_Error(
+					'ra_visual_feedback_widget_invalid_priority',
+					esc_html__(
+						'Invalid priority. Use normal, important, or high.',
+						'ra-visual-feedback-widget',
+					),
+					array( 'status' => 400 ),
+				);
+			}
+		}
+
+		if ( null === $content && null === $priority ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_empty_content',
+				esc_html__(
+					'Comment content is required.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 400 ),
+			);
+		}
+
+		if ( null !== $content ) {
+			$spam_check = RA_Visual_Feedback_Widget_Spam_Guard::check_submission(
+				array(
+					'content'      => $content,
+					'author_name'  => $thread['author_name'],
+					'author_email' => $thread['author_email'],
+					'page_url'     => $thread['page_url'],
+				)
+			);
+
+			if ( is_wp_error( $spam_check ) ) {
+				return $spam_check;
+			}
+		}
+
+		$data    = array( 'updated_at' => current_time( 'mysql' ) );
+		$formats = array( '%s' );
+		if ( null !== $content ) {
+			$data['content'] = $content;
+			$formats[]       = '%s';
+		}
+		if ( null !== $priority ) {
+			$data['priority'] = $priority;
+			$formats[]        = '%s';
+		}
+
+		$updated = $wpdb->update(
+			RA_Visual_Feedback_Widget_Activator::get_feedback_table_name(),
+			$data,
+			array( 'id' => $thread_id ),
+			$formats,
+			array( '%d' ),
+		);
+
+		if ( false === $updated ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_update_failed',
+				esc_html__(
+					'Could not update comment.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 500 ),
+			);
+		}
+
+		return rest_ensure_response( $this->get_thread_by_id( $thread_id ) );
+	}
+
+	/**
+	 * Delete thread comment and its replies.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function delete_thread( WP_REST_Request $request ) {
+		global $wpdb;
+
+		$thread_id = (int) $request['id'];
+
+		$deleted_replies = $wpdb->delete(
+			RA_Visual_Feedback_Widget_Activator::get_replies_table_name(),
+			array( 'feedback_id' => $thread_id ),
+			array( '%d' ),
+		);
+
+		if ( false === $deleted_replies ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_delete_failed',
+				esc_html__(
+					'Could not delete comment.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 500 ),
+			);
+		}
+
+		$deleted_thread = $wpdb->delete(
+			RA_Visual_Feedback_Widget_Activator::get_feedback_table_name(),
+			array( 'id' => $thread_id ),
+			array( '%d' ),
+		);
+
+		if ( false === $deleted_thread ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_delete_failed',
+				esc_html__(
+					'Could not delete comment.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 500 ),
+			);
+		}
+
+		return rest_ensure_response(
+			array(
+				'id'      => $thread_id,
+				'deleted' => true,
+			)
+		);
+	}
+
+	/**
+	 * Update reply comment content.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function update_reply( WP_REST_Request $request ) {
+		global $wpdb;
+
+		$thread_id = (int) $request['id'];
+		$reply_id  = (int) $request['reply_id'];
+		$reply     = $this->get_reply_row( $reply_id );
+
+		if ( empty( $reply ) || (int) $reply['feedback_id'] !== $thread_id ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_reply_not_found',
+				esc_html__(
+					'Reply not found.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 404 ),
+			);
+		}
+
+		$content = RA_Visual_Feedback_Widget_Plugin::sanitize_comment_content(
+			(string) $request->get_param( 'content' ),
+		);
+
+		if ( '' === $content ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_empty_content',
+				esc_html__(
+					'Comment content is required.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 400 ),
+			);
+		}
+
+		$thread = $this->get_feedback_row( $thread_id );
+
+		$spam_check = RA_Visual_Feedback_Widget_Spam_Guard::check_submission(
+			array(
+				'content'      => $content,
+				'author_name'  => $reply['author_name'],
+				'author_email' => $reply['author_email'],
+				'page_url'     => isset( $thread['page_url'] ) ? (string) $thread['page_url'] : '',
+			)
+		);
+
+		if ( is_wp_error( $spam_check ) ) {
+			return $spam_check;
+		}
+
+		$updated = $wpdb->update(
+			RA_Visual_Feedback_Widget_Activator::get_replies_table_name(),
+			array(
+				'content'    => $content,
+				'updated_at' => current_time( 'mysql' ),
+			),
+			array( 'id' => $reply_id ),
+			array( '%s', '%s' ),
+			array( '%d' ),
+		);
+
+		if ( false === $updated ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_update_failed',
+				esc_html__(
+					'Could not update comment.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 500 ),
+			);
+		}
+
+		return rest_ensure_response( $this->get_thread_by_id( $thread_id ) );
+	}
+
+	/**
+	 * Delete reply comment and its nested replies.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function delete_reply( WP_REST_Request $request ) {
+		global $wpdb;
+
+		$thread_id = (int) $request['id'];
+		$reply_id  = (int) $request['reply_id'];
+		$reply     = $this->get_reply_row( $reply_id );
+
+		if ( empty( $reply ) || (int) $reply['feedback_id'] !== $thread_id ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_reply_not_found',
+				esc_html__(
+					'Reply not found.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 404 ),
+			);
+		}
+
+		$replies_table = RA_Visual_Feedback_Widget_Activator::get_replies_table_name();
+		$ids_to_delete = array( $reply_id );
+		$queue         = array( $reply_id );
+
+		while ( ! empty( $queue ) ) {
+			$parent_id = array_shift( $queue );
+			$child_ids = $wpdb->get_col(
+				$wpdb->prepare(
+					'SELECT id FROM %i WHERE parent_reply_id = %d',
+					$replies_table,
+					$parent_id,
+				)
+			);
+
+			foreach ( (array) $child_ids as $child_id ) {
+				$ids_to_delete[] = (int) $child_id;
+				$queue[]         = (int) $child_id;
+			}
+		}
+
+		$ids_sql = implode( ',', array_map( 'intval', $ids_to_delete ) );
+		$deleted = $wpdb->query(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $ids_sql only contains integers.
+				"DELETE FROM %i WHERE id IN ({$ids_sql})",
+				$replies_table,
+			)
+		);
+
+		if ( false === $deleted ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_delete_failed',
+				esc_html__(
+					'Could not delete comment.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 500 ),
+			);
+		}
+
+		return rest_ensure_response( $this->get_thread_by_id( $thread_id ) );
+	}
+
+	/**
 	 * Handle file upload to WP media library.
 	 *
 	 * @param WP_REST_Request $request Request.
@@ -883,6 +1382,28 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 	}
 
 	/**
+	 * Get reply row.
+	 *
+	 * @param int $reply_id Reply ID.
+	 * @return array<string, mixed>|null
+	 */
+	protected function get_reply_row( $reply_id ): ?array {
+		global $wpdb;
+
+		$replies_table = RA_Visual_Feedback_Widget_Activator::get_replies_table_name();
+		$reply         = $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE id = %d LIMIT 1',
+				$replies_table,
+				$reply_id,
+			),
+			ARRAY_A,
+		);
+
+		return is_array( $reply ) ? $reply : null;
+	}
+
+	/**
 	 * Fetch replies grouped by thread.
 	 *
 	 * @param array<int, int|string> $thread_ids Thread IDs.
@@ -1003,6 +1524,7 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 				: '',
 			'screenshotUri' => $thread['screenshot_uri'] ?? '',
 			'status'        => $thread['status'],
+			'priority'      => $thread['priority'] ?? 'normal',
 			'deviceContext' => $thread['device_context'] ?? '',
 			'createdAt'     => mysql_to_rfc3339( $thread['created_at'] ),
 			'updatedAt'     => mysql_to_rfc3339( $thread['updated_at'] ),
@@ -1011,6 +1533,9 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 				'isAuthenticated' => ! empty( $thread['author_user_id'] ),
 			),
 			'canResolve'    => RA_Visual_Feedback_Widget_Plugin::viewer_can_resolve(
+				$thread,
+			),
+			'canEdit'       => RA_Visual_Feedback_Widget_Plugin::viewer_can_manage_comment(
 				$thread,
 			),
 			'canReply'      => RA_Visual_Feedback_Widget_Plugin::viewer_can_access(),
@@ -1050,6 +1575,9 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 				'author'        => array(
 					'name'            => $reply['author_name'],
 					'isAuthenticated' => ! empty( $reply['author_user_id'] ),
+				),
+				'canEdit'       => RA_Visual_Feedback_Widget_Plugin::viewer_can_manage_comment(
+					$reply,
 				),
 				'children'      => array(),
 			);

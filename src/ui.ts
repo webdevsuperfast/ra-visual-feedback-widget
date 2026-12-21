@@ -16,6 +16,8 @@ import {
 } from './utils';
 import { hasRichTextSupport } from './editor';
 
+export const THREADS_PER_PAGE = 10;
+
 const devicePresets: DevicePreset[] = [
   { name: 'Wide Desktop', width: 1920, icon: 'desktop', isCustom: false },
   { name: 'Large Desktop', width: 1440, icon: 'desktop', isCustom: false },
@@ -37,14 +39,16 @@ export function renderToolbar(config: WidgetConfig, state: WidgetState, refs: Wi
       'admin-site-alt3',
       { iconOnly: true }
     ),
-    buttonMarkup(
-      config.strings.commentMode,
-      'set-mode',
-      state.mode === 'comment',
-      { mode: 'comment' },
-      'format-chat',
-      { iconOnly: true }
-    ),
+    config.permissions.canComment
+      ? buttonMarkup(
+          config.strings.commentMode,
+          'set-mode',
+          state.mode === 'comment',
+          { mode: 'comment' },
+          'format-chat',
+          { iconOnly: true }
+        )
+      : '',
     '</div>',
     '<div class="ra-visual-feedback-toolbar__group">',
     actionButtonMarkup(
@@ -167,10 +171,23 @@ function renderListPanel(config: WidgetConfig, state: WidgetState, refs: WidgetR
   if (!refs.panel) return;
 
   const threads = getVisibleThreads(state);
+  const totalPages = Math.max(1, Math.ceil(threads.length / THREADS_PER_PAGE));
+
+  if (state.listPage > totalPages) {
+    state.listPage = totalPages;
+  }
+
+  if (state.listPage < 1) {
+    state.listPage = 1;
+  }
+
+  const startIndex = (state.listPage - 1) * THREADS_PER_PAGE;
+  const pageThreads = threads.slice(startIndex, startIndex + THREADS_PER_PAGE);
   const body = threads.length
     ? '<div class="ra-visual-feedback-thread-list">' +
-      threads.map((t, i) => renderThreadCard(config, t, i)).join('') +
-      '</div>'
+      pageThreads.map((t, i) => renderThreadCard(config, t, startIndex + i)).join('') +
+      '</div>' +
+      renderListPagination(config, state, totalPages)
     : '<div class="ra-visual-feedback-empty">' +
       escapeHtml(config.strings.noThreads) +
       '</div>';
@@ -248,13 +265,86 @@ function renderThreadPanel(config: WidgetConfig, state: WidgetState, refs: Widge
     '</div>',
     '</div>',
     '<div class="ra-visual-feedback-panel__body">',
-    renderThreadDetail(config, thread),
+    renderThreadDetail(config, thread, state),
     replyTargetMarkup,
     renderReplyForm(config, state, thread),
     '</div>',
   ].join('');
 
   initializeRichTextEditors(refs);
+}
+
+function renderListPagination(config: WidgetConfig, state: WidgetState, totalPages: number): string {
+  if (totalPages <= 1) {
+    return '';
+  }
+
+  const pageOfText = (config.strings.pageOf || 'Page %1$s of %2$s')
+    .replace('%1$s', String(state.listPage))
+    .replace('%2$s', String(totalPages));
+
+  return [
+    '<div class="ra-visual-feedback-pagination">',
+    '<button type="button" class="ra-visual-feedback-pagination-button" data-action="threads-prev-page"',
+    state.listPage <= 1 ? ' disabled' : '',
+    '>',
+    escapeHtml(config.strings.previousPage),
+    '</button>',
+    '<span class="ra-visual-feedback-pagination-status">',
+    escapeHtml(pageOfText),
+    '</span>',
+    '<button type="button" class="ra-visual-feedback-pagination-button" data-action="threads-next-page"',
+    state.listPage >= totalPages ? ' disabled' : '',
+    '>',
+    escapeHtml(config.strings.nextPage),
+    '</button>',
+    '</div>',
+  ].join('');
+}
+
+function renderPriorityBadge(config: WidgetConfig, thread: Thread): string {
+  if (thread.priority === 'high') {
+    return (
+      '<span class="ra-visual-feedback-priority ra-visual-feedback-priority--high">' +
+      escapeHtml(config.strings.priorityHigh) +
+      '</span>'
+    );
+  }
+  if (thread.priority === 'important') {
+    return (
+      '<span class="ra-visual-feedback-priority ra-visual-feedback-priority--important">' +
+      escapeHtml(config.strings.priorityImportant) +
+      '</span>'
+    );
+  }
+  return '';
+}
+
+function renderPriorityButtons(config: WidgetConfig, thread: Thread): string {
+  const current = thread.priority || 'normal';
+  const options: Array<[string, string]> = [
+    ['normal', config.strings.priorityNormal],
+    ['important', config.strings.priorityImportant],
+    ['high', config.strings.priorityHigh],
+  ];
+  let markup = '<div class="ra-visual-feedback-priority-actions">';
+  options.forEach(([value, label]) => {
+    const isActive = current === value;
+    markup +=
+      '<button type="button" class="ra-visual-feedback-priority-button' +
+      (isActive ? ' is-active' : '') +
+      '" data-action="set-thread-priority" data-thread-id="' +
+      String(thread.id) +
+      '" data-priority="' +
+      escapeHtml(value) +
+      '" aria-pressed="' +
+      String(isActive) +
+      '">' +
+      escapeHtml(label) +
+      '</button>';
+  });
+  markup += '</div>';
+  return markup;
 }
 
 function renderThreadCard(config: WidgetConfig, thread: Thread, index: number): string {
@@ -279,6 +369,7 @@ function renderThreadCard(config: WidgetConfig, thread: Thread, index: number): 
         : config.strings.open
     ),
     '</span>',
+    renderPriorityBadge(config, thread),
     renderDeviceBadge(thread),
     '<span class="ra-visual-feedback-meta-item">',
     iconMarkup('location', 'ra-visual-feedback-meta-icon'),
@@ -315,7 +406,7 @@ function renderThreadCard(config: WidgetConfig, thread: Thread, index: number): 
   ].join('');
 }
 
-function renderThreadDetail(config: WidgetConfig, thread: Thread): string {
+function renderThreadDetail(config: WidgetConfig, thread: Thread, state: WidgetState): string {
   return [
     '<div class="ra-visual-feedback-thread-detail">',
     '<div class="ra-visual-feedback-thread-meta">',
@@ -328,6 +419,7 @@ function renderThreadDetail(config: WidgetConfig, thread: Thread): string {
         : config.strings.open
     ),
     '</span>',
+    renderPriorityBadge(config, thread),
     renderDeviceBadge(thread),
     '<span class="ra-visual-feedback-meta-item">',
     iconMarkup('admin-users', 'ra-visual-feedback-meta-icon'),
@@ -338,11 +430,13 @@ function renderThreadDetail(config: WidgetConfig, thread: Thread): string {
     escapeHtml(formatDate(thread.createdAt)),
     '</span>',
     '</div>',
-    renderCommentContentMarkup(
-      thread.content,
-      thread.contentIsHtml,
-      'ra-visual-feedback-thread-content'
-    ),
+    state.editingThreadContent && thread.canEdit
+      ? renderEditForm(config, state, 'edit-thread', thread.id, 0, thread.content, 'edit-thread')
+      : renderCommentContentMarkup(
+          thread.content,
+          thread.contentIsHtml,
+          'ra-visual-feedback-thread-content'
+        ),
     renderAttachmentMarkup(thread.attachmentUrl || '', thread.attachmentId, config.strings),
     renderScreenshotMarkup(thread.screenshotUri || ''),
     '<div class="ra-visual-feedback-thread-anchor">',
@@ -359,15 +453,36 @@ function renderThreadDetail(config: WidgetConfig, thread: Thread): string {
           { iconOnly: true }
         )
       : '',
+    thread.canEdit
+      ? actionButtonMarkup(
+          'ra-visual-feedback-resolve-button',
+          'edit-thread',
+          config.strings.edit,
+          'edit',
+          { threadId: thread.id },
+          { iconOnly: true }
+        )
+      : '',
+    thread.canEdit
+      ? actionButtonMarkup(
+          'ra-visual-feedback-resolve-button',
+          'delete-thread',
+          config.strings.delete,
+          'trash',
+          { threadId: thread.id },
+          { iconOnly: true }
+        )
+      : '',
+    thread.canEdit ? renderPriorityButtons(config, thread) : '',
     '</div>',
     '</div>',
     '<div class="ra-visual-feedback-replies">',
-    thread.replies.length ? renderReplies(config, thread.replies) : '',
+    thread.replies.length ? renderReplies(config, thread.replies, state) : '',
     '</div>',
   ].join('');
 }
 
-function renderReplies(config: WidgetConfig, replies: Reply[]): string {
+function renderReplies(config: WidgetConfig, replies: Reply[], state: WidgetState): string {
   return replies
     .map(function (reply) {
       return [
@@ -382,11 +497,21 @@ function renderReplies(config: WidgetConfig, replies: Reply[]): string {
         escapeHtml(formatDate(reply.createdAt)),
         '</span>',
         '</div>',
-        renderCommentContentMarkup(
-          reply.content,
-          reply.contentIsHtml,
-          'ra-visual-feedback-reply-content'
-        ),
+        state.editingReplyId === reply.id && reply.canEdit
+          ? renderEditForm(
+              config,
+              state,
+              'edit-reply',
+              state.activeThreadId,
+              reply.id,
+              reply.content,
+              'edit-reply-' + reply.id
+            )
+          : renderCommentContentMarkup(
+              reply.content,
+              reply.contentIsHtml,
+              'ra-visual-feedback-reply-content'
+            ),
         renderAttachmentMarkup(reply.attachmentUrl || '', reply.attachmentId, config.strings),
         renderScreenshotMarkup(reply.screenshotUri || ''),
         '<div class="ra-visual-feedback-reply-actions">',
@@ -398,10 +523,30 @@ function renderReplies(config: WidgetConfig, replies: Reply[]): string {
           { replyId: reply.id },
           { iconOnly: true }
         ),
+        reply.canEdit
+          ? actionButtonMarkup(
+              'ra-visual-feedback-inline-button',
+              'edit-reply',
+              config.strings.edit,
+              'edit',
+              { threadId: state.activeThreadId, replyId: reply.id },
+              { iconOnly: true }
+            )
+          : '',
+        reply.canEdit
+          ? actionButtonMarkup(
+              'ra-visual-feedback-inline-button',
+              'delete-reply',
+              config.strings.delete,
+              'trash',
+              { threadId: state.activeThreadId, replyId: reply.id },
+              { iconOnly: true }
+            )
+          : '',
         '</div>',
         reply.children && reply.children.length
           ? '<div class="ra-visual-feedback-reply-children">' +
-            renderReplies(config, reply.children) +
+            renderReplies(config, reply.children, state) +
             '</div>'
           : '',
         '</div>',
@@ -410,7 +555,50 @@ function renderReplies(config: WidgetConfig, replies: Reply[]): string {
     .join('');
 }
 
+function renderEditForm(
+  config: WidgetConfig,
+  state: WidgetState,
+  formName: string,
+  threadId: number,
+  replyId: number,
+  initialContent: string,
+  editorId: string
+): string {
+  return [
+    '<form class="ra-visual-feedback-form" data-form="',
+    escapeAttribute(formName),
+    '" data-thread-id="',
+    escapeAttribute(String(threadId)),
+    '" data-reply-id="',
+    escapeAttribute(String(replyId)),
+    '">',
+    renderContentField(editorId, config.strings.editComment, config.strings.editComment, initialContent),
+    '<div class="ra-visual-feedback-form__actions">',
+    '<button type="submit" class="ra-visual-feedback-submit">',
+    contentWithIcon(state.busy ? config.strings.saving : config.strings.saveChanges, 'yes'),
+    '</button>',
+    actionButtonMarkup(
+      'ra-visual-feedback-inline-button',
+      'cancel-edit',
+      config.strings.cancel,
+      'dismiss',
+      {},
+      { iconOnly: true }
+    ),
+    '</div>',
+    '</form>',
+  ].join('');
+}
+
 function renderReplyForm(config: WidgetConfig, state: WidgetState, thread: Thread): string {
+  if (!config.permissions.canComment) {
+    return (
+      '<div class="ra-visual-feedback-help">' +
+      escapeHtml(config.strings.loginRequired) +
+      '</div>'
+    );
+  }
+
   if (thread.status === 'resolved') {
     return (
       '<div class="ra-visual-feedback-help">' +
@@ -440,12 +628,19 @@ function renderReplyForm(config: WidgetConfig, state: WidgetState, thread: Threa
   ].join('');
 }
 
-export function renderContentField(editorId: string, label: string, placeholder: string): string {
+export function renderContentField(
+  editorId: string,
+  label: string,
+  placeholder: string,
+  initialValue: string = ''
+): string {
   if (!hasRichTextSupport()) {
     return [
       '<label>',
       escapeHtml(label),
-      '<textarea class="ra-visual-feedback-textarea" name="content" required></textarea>',
+      '<textarea class="ra-visual-feedback-textarea" name="content" required>',
+      escapeHtml(initialValue),
+      '</textarea>',
       '</label>',
     ].join('');
   }
@@ -470,9 +665,13 @@ export function renderContentField(editorId: string, label: string, placeholder:
     escapeAttribute(labelId),
     '" data-placeholder="',
     escapeAttribute(placeholder),
+    '" data-initial-content="',
+    escapeAttribute(initialValue),
     '"></div>',
     '</div>',
-    '<input type="hidden" name="content" value="" />',
+    '<input type="hidden" name="content" value="',
+    escapeAttribute(initialValue),
+    '" />',
     '</div>',
   ].join('');
 }

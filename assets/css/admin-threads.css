@@ -23,6 +23,33 @@
 	color: #00782f;
 	border: 1px solid #00a32a;
 }
+.rafvw-priority {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+.rafvw-priority--normal {
+	background: #f0f0f1;
+	color: #50575e;
+	border: 1px solid #dcdcde;
+}
+
+.rafvw-priority--important {
+	background: #fff8e5;
+	color: #8a6d00;
+	border: 1px solid #dba617;
+}
+
+.rafvw-priority--high {
+	background: #fcf0f1;
+	color: #b32d2e;
+	border: 1px solid #d63638;
+}
 
 .rafvw-layout {
 	display: flex;

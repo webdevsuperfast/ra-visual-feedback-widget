@@ -7,6 +7,10 @@ import {
   createThreadRequest,
   createReplyRequest,
   resolveThreadRequest,
+  updateThreadRequest,
+  deleteThreadRequest,
+  updateReplyRequest,
+  deleteReplyRequest,
 } from './api';
 import {
   renderToolbar,
@@ -19,6 +23,7 @@ import {
   getAnchorPosition,
   updateAttachmentField,
   renderAttachmentField,
+  THREADS_PER_PAGE,
 } from './ui';
 import {
   initializeRichTextEditors,
@@ -37,7 +42,7 @@ if (!config) {
 
 const root = document.getElementById('ra-visual-feedback-root')!;
 
-if (!root || !config.permissions || !config.permissions.canComment) {
+if (!root || !config.permissions || !config.permissions.canView) {
   throw new Error('Widget root not found or no permission');
 }
 
@@ -106,9 +111,32 @@ function bindUiEvents() {
 
     if (action === 'toggle-resolved') {
       state.showResolved = !state.showResolved;
+      state.listPage = 1;
       renderToolbar(config, state, refs);
       renderPanel(config, state, refs);
       renderMarkers(config, state, refs);
+      return;
+    }
+
+    if (action === 'threads-prev-page') {
+      event.preventDefault();
+      if (state.listPage > 1) {
+        state.listPage -= 1;
+        renderPanel(config, state, refs);
+      }
+      return;
+    }
+
+    if (action === 'threads-next-page') {
+      event.preventDefault();
+      const totalPages = Math.max(
+        1,
+        Math.ceil(getVisibleThreads(state).length / THREADS_PER_PAGE)
+      );
+      if (state.listPage < totalPages) {
+        state.listPage += 1;
+        renderPanel(config, state, refs);
+      }
       return;
     }
 
@@ -118,6 +146,8 @@ function bindUiEvents() {
       state.panelView = 'thread';
       state.panelOpen = true;
       state.replyParentId = 0;
+      state.editingThreadContent = false;
+      state.editingReplyId = 0;
       renderPanel(config, state, refs);
       return;
     }
@@ -126,6 +156,8 @@ function bindUiEvents() {
       state.panelView = 'list';
       state.activeThreadId = 0;
       state.replyParentId = 0;
+      state.editingThreadContent = false;
+      state.editingReplyId = 0;
       renderPanel(config, state, refs);
       return;
     }
@@ -153,6 +185,73 @@ function bindUiEvents() {
     if (action === 'resolve-thread') {
       event.preventDefault();
       resolveThread(parseInt(target.getAttribute('data-thread-id') || '0', 10) || 0);
+      return;
+    }
+
+    if (action === 'edit-thread') {
+      event.preventDefault();
+      const editThreadId = parseInt(target.getAttribute('data-thread-id') || '0', 10) || 0;
+      const editThread = state.threads.find((t) => t.id === editThreadId);
+      if (!editThread || !editThread.canEdit) {
+        showNotice(config.strings.cannotEdit, true);
+        return;
+      }
+      state.editingThreadContent = true;
+      state.editingReplyId = 0;
+      renderPanel(config, state, refs);
+      return;
+    }
+
+    if (action === 'set-thread-priority') {
+      event.preventDefault();
+      const priorityThreadId =
+        parseInt(target.getAttribute('data-thread-id') || '0', 10) || 0;
+      const priorityValue =
+        (target.getAttribute('data-priority') || 'normal') as Thread['priority'];
+      setThreadPriority(priorityThreadId, priorityValue);
+      return;
+    }
+    if (action === 'delete-thread') {
+      event.preventDefault();
+      const deleteThreadId = parseInt(target.getAttribute('data-thread-id') || '0', 10) || 0;
+      if (window.confirm(config.strings.confirmDeleteThread)) {
+        deleteThreadContent(deleteThreadId);
+      }
+      return;
+    }
+
+    if (action === 'edit-reply') {
+      event.preventDefault();
+      const editReplyId = parseInt(target.getAttribute('data-reply-id') || '0', 10) || 0;
+      const activeThread = getActiveThread(state);
+      const replyToEdit = activeThread ? findReply(activeThread.replies, editReplyId) : null;
+      if (!replyToEdit || !replyToEdit.canEdit) {
+        showNotice(config.strings.cannotEdit, true);
+        return;
+      }
+      state.editingReplyId = editReplyId;
+      state.editingThreadContent = false;
+      renderPanel(config, state, refs);
+      return;
+    }
+
+    if (action === 'delete-reply') {
+      event.preventDefault();
+      const deleteReplyThreadId =
+        parseInt(target.getAttribute('data-thread-id') || '0', 10) ||
+        state.activeThreadId;
+      const deleteReplyId = parseInt(target.getAttribute('data-reply-id') || '0', 10) || 0;
+      if (window.confirm(config.strings.confirmDeleteReply)) {
+        deleteReplyContent(deleteReplyThreadId, deleteReplyId);
+      }
+      return;
+    }
+
+    if (action === 'cancel-edit') {
+      event.preventDefault();
+      state.editingThreadContent = false;
+      state.editingReplyId = 0;
+      renderPanel(config, state, refs);
       return;
     }
 
@@ -202,6 +301,19 @@ function bindUiEvents() {
 
     if (form.matches('[data-form="reply"]')) {
       createReply(new FormData(form), editorPayload);
+      return;
+    }
+
+    if (form.matches('[data-form="edit-thread"]')) {
+      const editThreadId = parseInt(form.getAttribute('data-thread-id') || '0', 10) || 0;
+      updateThreadContent(new FormData(form), editorPayload, editThreadId);
+      return;
+    }
+
+    if (form.matches('[data-form="edit-reply"]')) {
+      const editReplyThreadId = parseInt(form.getAttribute('data-thread-id') || '0', 10) || 0;
+      const editReplyId = parseInt(form.getAttribute('data-reply-id') || '0', 10) || 0;
+      updateReplyContent(new FormData(form), editorPayload, editReplyThreadId, editReplyId);
     }
   });
 
@@ -307,6 +419,17 @@ function handleViewportChange() {
 }
 
 function setMode(mode: string | null) {
+  if (
+    mode === 'comment' &&
+    config.permissions &&
+    !config.permissions.canComment
+  ) {
+    state.mode = 'navigate';
+    showNotice(config.strings.loginRequired, true);
+    renderToolbar(config, state, refs);
+    return;
+  }
+
   state.mode = mode === 'comment' ? 'comment' : 'navigate';
   if (state.mode === 'comment') {
     showNotice(config.strings.clickElementPrompt);
@@ -586,6 +709,11 @@ function loadThreads() {
 }
 
 function createThread(formData: FormData, editorPayload: { html: string; text: string } | null) {
+  if (config.permissions && !config.permissions.canComment) {
+    showNotice(config.strings.loginRequired, true);
+    return;
+  }
+
   if (!state.selectedAnchor) return;
 
   const content = editorPayload
@@ -669,6 +797,7 @@ function createThread(formData: FormData, editorPayload: { html: string; text: s
       state.activeThreadId = 0;
       state.panelView = 'list';
       state.panelOpen = true;
+      state.listPage = 1;
       showNotice(config.strings.commentSaved);
       renderToolbar(config, state, refs);
       renderPanel(config, state, refs);
@@ -687,6 +816,11 @@ function createThread(formData: FormData, editorPayload: { html: string; text: s
 }
 
 function createReply(formData: FormData, editorPayload: { html: string; text: string } | null) {
+  if (config.permissions && !config.permissions.canComment) {
+    showNotice(config.strings.loginRequired, true);
+    return;
+  }
+
   const thread = getActiveThread(state);
   if (!thread) return;
 
@@ -786,6 +920,182 @@ function resolveThread(threadId: number) {
     });
 }
 
+function findReply(replies: Thread['replies'], replyId: number): Thread['replies'][number] | null {
+  for (const reply of replies) {
+    if (reply.id === replyId) {
+      return reply;
+    }
+    if (reply.children && reply.children.length) {
+      const found = findReply(reply.children, replyId);
+      if (found) {
+        return found;
+      }
+    }
+  }
+  return null;
+}
+
+function getEditContent(formData: FormData, editorPayload: { html: string; text: string } | null): string {
+  return editorPayload
+    ? editorPayload.html
+    : (formData.get('content') || '').toString().trim();
+}
+
+function updateThreadContent(
+  formData: FormData,
+  editorPayload: { html: string; text: string } | null,
+  threadId: number
+) {
+  const thread = state.threads.find((t) => t.id === threadId);
+  if (!thread || !thread.canEdit) {
+    showNotice(config.strings.cannotEdit, true);
+    return;
+  }
+
+  const content = getEditContent(formData, editorPayload);
+
+  if (!content) {
+    showNotice(config.strings.commentRequired, true);
+    return;
+  }
+
+  state.busy = true;
+  renderPanel(config, state, refs);
+
+  updateThreadRequest(config, threadId, content)
+    .then(function (updatedThread) {
+      upsertThread(updatedThread);
+      state.busy = false;
+      state.editingThreadContent = false;
+      showNotice(config.strings.commentUpdated);
+      renderToolbar(config, state, refs);
+      renderPanel(config, state, refs);
+      renderMarkers(config, state, refs);
+    })
+    .catch(function (error) {
+      state.busy = false;
+      showNotice(error.message || config.strings.networkError, true);
+      renderPanel(config, state, refs);
+    });
+}
+
+function setThreadPriority(threadId: number, priority: Thread['priority']) {
+  const thread = state.threads.find((t) => t.id === threadId);
+  if (!thread || !thread.canEdit || !priority) {
+    showNotice(config.strings.cannotEdit, true);
+    return;
+  }
+
+  if ((thread.priority || 'normal') === priority) {
+    return;
+  }
+
+  state.busy = true;
+  renderPanel(config, state, refs);
+
+  updateThreadRequest(config, threadId, undefined, priority)
+    .then(function (updatedThread) {
+      upsertThread(updatedThread);
+      state.busy = false;
+      showNotice(config.strings.priorityUpdated);
+      renderToolbar(config, state, refs);
+      renderPanel(config, state, refs);
+      renderMarkers(config, state, refs);
+    })
+    .catch(function (error) {
+      state.busy = false;
+      showNotice(error.message || config.strings.networkError, true);
+      renderPanel(config, state, refs);
+    });
+}
+function updateReplyContent(
+  formData: FormData,
+  editorPayload: { html: string; text: string } | null,
+  threadId: number,
+  replyId: number
+) {
+  const thread = state.threads.find((t) => t.id === threadId);
+  const reply = thread ? findReply(thread.replies, replyId) : null;
+  if (!reply || !reply.canEdit) {
+    showNotice(config.strings.cannotEdit, true);
+    return;
+  }
+
+  const content = getEditContent(formData, editorPayload);
+
+  if (!content) {
+    showNotice(config.strings.commentRequired, true);
+    return;
+  }
+
+  state.busy = true;
+  renderPanel(config, state, refs);
+
+  updateReplyRequest(config, threadId, replyId, content)
+    .then(function (updatedThread) {
+      upsertThread(updatedThread);
+      state.busy = false;
+      state.editingReplyId = 0;
+      showNotice(config.strings.commentUpdated);
+      renderToolbar(config, state, refs);
+      renderPanel(config, state, refs);
+    })
+    .catch(function (error) {
+      state.busy = false;
+      showNotice(error.message || config.strings.networkError, true);
+      renderPanel(config, state, refs);
+    });
+}
+
+function deleteThreadContent(threadId: number) {
+  const thread = state.threads.find((t) => t.id === threadId);
+  if (!thread || !thread.canEdit) {
+    showNotice(config.strings.cannotEdit, true);
+    return;
+  }
+
+  deleteThreadRequest(config, threadId)
+    .then(function () {
+      state.threads = state.threads.filter((t) => t.id !== threadId);
+      state.editingThreadContent = false;
+      state.editingReplyId = 0;
+      if (state.activeThreadId === threadId) {
+        state.activeThreadId = 0;
+        state.panelView = 'list';
+      }
+      showNotice(config.strings.commentDeleted);
+      renderToolbar(config, state, refs);
+      renderPanel(config, state, refs);
+      renderMarkers(config, state, refs);
+    })
+    .catch(function (error) {
+      showNotice(error.message || config.strings.networkError, true);
+    });
+}
+
+function deleteReplyContent(threadId: number, replyId: number) {
+  const thread = state.threads.find((t) => t.id === threadId);
+  const reply = thread ? findReply(thread.replies, replyId) : null;
+  if (!reply || !reply.canEdit) {
+    showNotice(config.strings.cannotEdit, true);
+    return;
+  }
+
+  deleteReplyRequest(config, threadId, replyId)
+    .then(function (updatedThread) {
+      upsertThread(updatedThread);
+      if (state.editingReplyId === replyId) {
+        state.editingReplyId = 0;
+      }
+      showNotice(config.strings.commentDeleted);
+      renderToolbar(config, state, refs);
+      renderPanel(config, state, refs);
+    })
+    .catch(function (error) {
+      showNotice(error.message || config.strings.networkError, true);
+    });
+}
+
 function upsertThread(thread: Thread) {
   let replaced = false;
   state.threads = state.threads.map(function (item) {
@@ -833,6 +1143,7 @@ function hideNotice() {
 
 function setDeviceMode(deviceName: string, customWidth?: number) {
   closeDeviceDropdown();
+  state.listPage = 1;
 
   if (!deviceName) {
     if (state.deviceMode) {

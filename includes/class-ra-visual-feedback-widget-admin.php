@@ -125,6 +125,17 @@ class RA_Visual_Feedback_Widget_Admin {
 		);
 
 		add_settings_field(
+			'ra_visual_feedback_widget_guest_cookie_days',
+			esc_html__(
+				'Guest cookie duration (days)',
+				'ra-visual-feedback-widget',
+			),
+			array( $this, 'render_guest_cookie_days_field' ),
+			self::SETTINGS_PAGE,
+			self::SETTINGS_SECTION,
+		);
+
+		add_settings_field(
 			'ra_visual_feedback_widget_theme',
 			esc_html__(
 				'Theme selection',
@@ -224,6 +235,28 @@ class RA_Visual_Feedback_Widget_Admin {
 		);
 
 		add_settings_field(
+			'ra_visual_feedback_widget_akismet',
+			esc_html__(
+				'Spam protection (Akismet)',
+				'ra-visual-feedback-widget',
+			),
+			array( $this, 'render_akismet_field' ),
+			self::SETTINGS_PAGE,
+			self::SETTINGS_SECTION,
+		);
+
+		add_settings_field(
+			'ra_visual_feedback_widget_banned_phrases',
+			esc_html__(
+				'Banned phrases',
+				'ra-visual-feedback-widget',
+			),
+			array( $this, 'render_banned_phrases_field' ),
+			self::SETTINGS_PAGE,
+			self::SETTINGS_SECTION,
+		);
+
+		add_settings_field(
 			'ra_visual_feedback_widget_clickup',
 			esc_html__(
 				'ClickUp Integration',
@@ -254,7 +287,7 @@ class RA_Visual_Feedback_Widget_Admin {
 
 		if (
 			isset( $input['auth_rule'] ) &&
-			in_array( $input['auth_rule'], array( 'authenticated', 'guests' ), true )
+			in_array( $input['auth_rule'], array( 'authenticated', 'guests', 'guests_view' ), true )
 		) {
 			$output['auth_rule'] = $input['auth_rule'];
 		}
@@ -343,6 +376,12 @@ class RA_Visual_Feedback_Widget_Admin {
 			$output['notification_recipients'] = '';
 		}
 
+		$output['akismet_enabled'] = empty( $input['akismet_enabled'] ) ? 0 : 1;
+
+		$output['banned_phrases'] = isset( $input['banned_phrases'] )
+			? sanitize_textarea_field( (string) $input['banned_phrases'] )
+			: '';
+
 		$clickup_keys = array(
 			'clickup_token',
 			'clickup_list_id',
@@ -364,6 +403,10 @@ class RA_Visual_Feedback_Widget_Admin {
 		$output['guest_url_param'] = isset( $input['guest_url_param'] )
 			? sanitize_text_field( (string) $input['guest_url_param'] )
 			: '';
+
+		$output['guest_cookie_days'] = isset( $input['guest_cookie_days'] )
+			? max( 0, min( 3650, (int) $input['guest_cookie_days'] ) )
+			: 30;
 
 		return $output;
 	}
@@ -530,11 +573,26 @@ class RA_Visual_Feedback_Widget_Admin {
 									);
 									?>
 	</option>
+			<option value="guests_view"
+			<?php
+			selected(
+				'guests_view',
+				$settings['auth_rule'],
+			);
+			?>
+										>
+										<?php
+										esc_html_e(
+											'Allow Guests (View Only)',
+											'ra-visual-feedback-widget',
+										);
+										?>
+	</option>
 		</select>
 		<p class="description">
 		<?php
 		esc_html_e(
-			'Controls whether visitors must be logged in before they can view and post feedback.',
+			'Controls whether visitors must be logged in before they can view feedback, and whether guests may post comments.',
 			'ra-visual-feedback-widget',
 		);
 		?>
@@ -564,7 +622,7 @@ class RA_Visual_Feedback_Widget_Admin {
 			var wrapper = document.getElementById('ra-visual-feedback-widget-guest-url-param-wrapper');
 
 			function update() {
-				wrapper.style.display = select && select.value === 'guests' ? '' : 'none';
+				wrapper.style.display = select && (select.value === 'guests' || select.value === 'guests_view') ? '' : 'none';
 			}
 
 			if (select) {
@@ -574,6 +632,35 @@ class RA_Visual_Feedback_Widget_Admin {
 			update();
 		})();
 		</script>
+		<?php
+	}
+
+	/**
+	 * Render guest cookie days field.
+	 *
+	 * @return void
+	 */
+	public function render_guest_cookie_days_field(): void {
+		$settings = RA_Visual_Feedback_Widget_Plugin::get_settings();
+		?>
+		<input
+			type="number"
+			id="ra-visual-feedback-widget-guest-cookie-days"
+			name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[guest_cookie_days]' ); ?>"
+			value="<?php echo esc_attr( (string) $settings['guest_cookie_days'] ); ?>"
+			min="0"
+			max="3650"
+			step="1"
+			class="small-text"
+		/>
+		<p class="description">
+		<?php
+		esc_html_e(
+			'Days a guest stays validated after opening a gated link. Use 30 for a month or 90 for three months. Set 0 to disable the persistent cookie. Only applies when a guest URL parameter is configured.',
+			'ra-visual-feedback-widget',
+		);
+		?>
+		</p>
 		<?php
 	}
 
@@ -1076,6 +1163,82 @@ class RA_Visual_Feedback_Widget_Admin {
 			update();
 		})();
 		</script>
+		<?php
+	}
+
+	/**
+	 * Render Akismet field.
+	 *
+	 * @return void
+	 */
+	public function render_akismet_field(): void {
+		$settings          = RA_Visual_Feedback_Widget_Plugin::get_settings();
+		$akismet_available = RA_Visual_Feedback_Widget_Spam_Guard::is_akismet_available();
+		?>
+		<label for="ra-visual-feedback-widget-akismet-enabled">
+			<input
+				type="checkbox"
+				id="ra-visual-feedback-widget-akismet-enabled"
+				name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[akismet_enabled]' ); ?>"
+				value="1"
+				<?php checked( 1, (int) $settings['akismet_enabled'] ); ?>
+			/>
+			<?php
+			esc_html_e(
+				'Check new threads and replies with Akismet and block spam.',
+				'ra-visual-feedback-widget',
+			);
+			?>
+		</label>
+		<p class="description">
+		<?php
+		if ( $akismet_available ) {
+			esc_html_e(
+				'Akismet is active and an API key is configured.',
+				'ra-visual-feedback-widget',
+			);
+		} else {
+			esc_html_e(
+				'Akismet plugin or API key not detected. Install and activate Akismet, then configure an API key. Until then the Akismet check is skipped and submissions are only checked against the banned-phrase list.',
+				'ra-visual-feedback-widget',
+			);
+		}
+		?>
+		</p>
+		<p class="description">
+		<?php
+		esc_html_e(
+			'Users who can edit posts bypass spam checks.',
+			'ra-visual-feedback-widget',
+		);
+		?>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Render banned phrases field.
+	 *
+	 * @return void
+	 */
+	public function render_banned_phrases_field(): void {
+		$settings = RA_Visual_Feedback_Widget_Plugin::get_settings();
+		?>
+		<textarea
+			id="ra-visual-feedback-widget-banned-phrases"
+			name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[banned_phrases]' ); ?>"
+			rows="5"
+			cols="50"
+			class="large-text"
+		><?php echo esc_textarea( $settings['banned_phrases'] ); ?></textarea>
+		<p class="description">
+		<?php
+		esc_html_e(
+			'One phrase per line, or comma-separated. Submissions containing a banned phrase are blocked before being saved.',
+			'ra-visual-feedback-widget',
+		);
+		?>
+		</p>
 		<?php
 	}
 
