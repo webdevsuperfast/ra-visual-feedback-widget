@@ -324,7 +324,7 @@ class RA_Visual_Feedback_Widget_Admin {
 			isset( $input['storage_provider'] ) &&
 			in_array(
 				$input['storage_provider'],
-				array( 'wp_media_library', 's3', 'ftp', 'webdav' ),
+				array( 'wp_media_library', 's3' ),
 				true,
 			)
 		) {
@@ -440,47 +440,6 @@ class RA_Visual_Feedback_Widget_Admin {
 				'use_path_style' => empty( $input['s3']['use_path_style'] )
 					? 0
 					: 1,
-			);
-		}
-
-		if ( isset( $input['ftp'] ) && is_array( $input['ftp'] ) ) {
-			$output['ftp'] = array(
-				'host'     => sanitize_text_field(
-					(string) ( $input['ftp']['host'] ?? '' ),
-				),
-				'port'     => (int) ( $input['ftp']['port'] ?? 21 ),
-				'username' => sanitize_text_field(
-					(string) ( $input['ftp']['username'] ?? '' ),
-				),
-				'password' => sanitize_text_field(
-					(string) ( $input['ftp']['password'] ?? '' ),
-				),
-				'path'     => sanitize_text_field(
-					(string) ( $input['ftp']['path'] ?? 'ra-visual-feedback' ),
-				),
-				'base_url' => esc_url_raw(
-					(string) ( $input['ftp']['base_url'] ?? '' ),
-				),
-				'passive'  => empty( $input['ftp']['passive'] ) ? 0 : 1,
-				'ssl'      => empty( $input['ftp']['ssl'] ) ? 0 : 1,
-			);
-		}
-
-		if ( isset( $input['webdav'] ) && is_array( $input['webdav'] ) ) {
-			$output['webdav'] = array(
-				'url'      => esc_url_raw( (string) ( $input['webdav']['url'] ?? '' ) ),
-				'username' => sanitize_text_field(
-					(string) ( $input['webdav']['username'] ?? '' ),
-				),
-				'password' => sanitize_text_field(
-					(string) ( $input['webdav']['password'] ?? '' ),
-				),
-				'path'     => sanitize_text_field(
-					(string) ( $input['webdav']['path'] ?? 'ra-visual-feedback' ),
-				),
-				'base_url' => esc_url_raw(
-					(string) ( $input['webdav']['base_url'] ?? '' ),
-				),
 			);
 		}
 
@@ -801,14 +760,6 @@ class RA_Visual_Feedback_Widget_Admin {
 				'Amazon S3 / S3-Compatible',
 				'ra-visual-feedback-widget',
 			),
-			'ftp'              => esc_html__(
-				'FTP',
-				'ra-visual-feedback-widget',
-			),
-			'webdav'           => esc_html__(
-				'WebDAV',
-				'ra-visual-feedback-widget',
-			),
 		);
 		?>
 		<select id="ra-visual-feedback-widget-storage-provider" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_provider]' ); ?>">
@@ -938,184 +889,6 @@ class RA_Visual_Feedback_Widget_Admin {
 				</p>
 			</div>
 
-			<div class="ra-visual-feedback-storage-group" data-provider="ftp">
-				<h4>
-				<?php
-				esc_html_e(
-					'FTP',
-					'ra-visual-feedback-widget',
-				);
-				?>
-					</h4>
-				<p>
-					<label>
-					<?php
-					esc_html_e(
-						'Host',
-						'ra-visual-feedback-widget',
-					);
-					?>
-							</label>
-					<input type="text" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][ftp][host]' ); ?>" value="<?php echo esc_attr( (string) ( $providers['ftp']['host'] ?? '' ) ); ?>" class="regular-text" />
-				</p>
-				<p>
-					<label>
-					<?php
-					esc_html_e(
-						'Port',
-						'ra-visual-feedback-widget',
-					);
-					?>
-							</label>
-					<input type="number" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][ftp][port]' ); ?>" value="<?php echo esc_attr( (string) ( $providers['ftp']['port'] ?? 21 ) ); ?>" class="small-text" />
-				</p>
-				<p>
-					<label>
-					<?php
-					esc_html_e(
-						'Username',
-						'ra-visual-feedback-widget',
-					);
-					?>
-							</label>
-					<input type="text" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][ftp][username]' ); ?>" value="<?php echo esc_attr( (string) ( $providers['ftp']['username'] ?? '' ) ); ?>" class="regular-text" />
-				</p>
-				<p>
-					<label>
-					<?php
-					esc_html_e(
-						'Password',
-						'ra-visual-feedback-widget',
-					);
-					?>
-							</label>
-					<input type="password" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][ftp][password]' ); ?>" value="<?php echo esc_attr( (string) ( $providers['ftp']['password'] ?? '' ) ); ?>" class="regular-text" />
-				</p>
-				<p>
-					<label>
-					<?php
-					esc_html_e(
-						'Remote path',
-						'ra-visual-feedback-widget',
-					);
-					?>
-							</label>
-					<input type="text" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][ftp][path]' ); ?>" value="<?php echo esc_attr( (string) ( $providers['ftp']['path'] ?? 'ra-visual-feedback' ) ); ?>" class="regular-text" />
-				</p>
-				<p>
-					<label>
-					<?php
-					esc_html_e(
-						'Public base URL',
-						'ra-visual-feedback-widget',
-					);
-					?>
-							</label>
-					<input type="url" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][ftp][base_url]' ); ?>" value="<?php echo esc_attr( (string) ( $providers['ftp']['base_url'] ?? '' ) ); ?>" class="regular-text" />
-				</p>
-				<p>
-					<label>
-						<input type="checkbox" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][ftp][passive]' ); ?>" value="1" 
-						<?php
-						checked(
-							1,
-							(int) ( $providers['ftp']['passive'] ?? 1 ),
-						);
-						?>
-														/>
-						<?php
-						esc_html_e(
-							'Passive mode',
-							'ra-visual-feedback-widget',
-						);
-						?>
-					</label>
-				</p>
-				<p>
-					<label>
-						<input type="checkbox" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][ftp][ssl]' ); ?>" value="1" 
-						<?php
-						checked(
-							1,
-							(int) ( $providers['ftp']['ssl'] ?? 0 ),
-						);
-						?>
-														/>
-						<?php
-						esc_html_e(
-							'Use FTPS/SSL',
-							'ra-visual-feedback-widget',
-						);
-						?>
-					</label>
-				</p>
-			</div>
-
-			<div class="ra-visual-feedback-storage-group" data-provider="webdav">
-				<h4>
-				<?php
-				esc_html_e(
-					'WebDAV',
-					'ra-visual-feedback-widget',
-				);
-				?>
-					</h4>
-				<p>
-					<label>
-					<?php
-					esc_html_e(
-						'WebDAV URL',
-						'ra-visual-feedback-widget',
-					);
-					?>
-							</label>
-					<input type="url" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][webdav][url]' ); ?>" value="<?php echo esc_attr( (string) ( $providers['webdav']['url'] ?? '' ) ); ?>" class="regular-text" />
-				</p>
-				<p>
-					<label>
-					<?php
-					esc_html_e(
-						'Username',
-						'ra-visual-feedback-widget',
-					);
-					?>
-							</label>
-					<input type="text" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][webdav][username]' ); ?>" value="<?php echo esc_attr( (string) ( $providers['webdav']['username'] ?? '' ) ); ?>" class="regular-text" />
-				</p>
-				<p>
-					<label>
-					<?php
-					esc_html_e(
-						'Password',
-						'ra-visual-feedback-widget',
-					);
-					?>
-							</label>
-					<input type="password" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][webdav][password]' ); ?>" value="<?php echo esc_attr( (string) ( $providers['webdav']['password'] ?? '' ) ); ?>" class="regular-text" />
-				</p>
-				<p>
-					<label>
-					<?php
-					esc_html_e(
-						'Remote path',
-						'ra-visual-feedback-widget',
-					);
-					?>
-							</label>
-					<input type="text" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][webdav][path]' ); ?>" value="<?php echo esc_attr( (string) ( $providers['webdav']['path'] ?? 'ra-visual-feedback' ) ); ?>" class="regular-text" />
-				</p>
-				<p>
-					<label>
-					<?php
-					esc_html_e(
-						'Public base URL',
-						'ra-visual-feedback-widget',
-					);
-					?>
-							</label>
-					<input type="url" name="<?php echo esc_attr( RA_Visual_Feedback_Widget_Plugin::OPTION_NAME . '[storage_providers][webdav][base_url]' ); ?>" value="<?php echo esc_attr( (string) ( $providers['webdav']['base_url'] ?? '' ) ); ?>" class="regular-text" />
-				</p>
-			</div>
 		</div>
 
 		<style>

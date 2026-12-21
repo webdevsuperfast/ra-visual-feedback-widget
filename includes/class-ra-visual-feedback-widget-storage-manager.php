@@ -13,8 +13,6 @@ require_once __DIR__ . '/class-ra-visual-feedback-widget-plugin.php';
 require_once __DIR__ . '/storage/interface-ra-visual-feedback-widget-storage-provider.php';
 require_once __DIR__ . '/storage/class-ra-visual-feedback-widget-storage-wp-media.php';
 require_once __DIR__ . '/storage/class-ra-visual-feedback-widget-storage-s3.php';
-require_once __DIR__ . '/storage/class-ra-visual-feedback-widget-storage-ftp.php';
-require_once __DIR__ . '/storage/class-ra-visual-feedback-widget-storage-webdav.php';
 
 /**
  * Manages attachment storage providers.
@@ -29,8 +27,6 @@ class RA_Visual_Feedback_Widget_Storage_Manager {
 	protected static $providers = array(
 		'wp_media_library' => 'RA_Visual_Feedback_Widget_Storage_WP_Media',
 		's3'               => 'RA_Visual_Feedback_Widget_Storage_S3',
-		'ftp'              => 'RA_Visual_Feedback_Widget_Storage_FTP',
-		'webdav'           => 'RA_Visual_Feedback_Widget_Storage_WebDAV',
 	);
 
 	/**
@@ -99,23 +95,6 @@ class RA_Visual_Feedback_Widget_Storage_Manager {
 				'region'         => 'us-east-1',
 				'endpoint'       => '',
 				'use_path_style' => 0,
-			),
-			'ftp'              => array(
-				'host'     => '',
-				'port'     => 21,
-				'username' => '',
-				'password' => '',
-				'path'     => 'ra-visual-feedback',
-				'base_url' => '',
-				'passive'  => 1,
-				'ssl'      => 0,
-			),
-			'webdav'           => array(
-				'url'      => '',
-				'username' => '',
-				'password' => '',
-				'path'     => 'ra-visual-feedback',
-				'base_url' => '',
 			),
 		);
 

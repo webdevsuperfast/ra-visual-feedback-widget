@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Collaborative Visual Feedback Widget">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e3a8a"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="48" fill="url(#bg)"/>
+  <!-- Cursor click target -->
+  <circle cx="118" cy="118" r="66" fill="none" stroke="#ffffff" stroke-width="10"/>
+  <circle cx="118" cy="118" r="34" fill="#f59e0b"/>
+  <circle cx="118" cy="118" r="12" fill="#ffffff"/>
+  <!-- Crosshair ticks -->
+  <g stroke="#ffffff" stroke-width="10" stroke-linecap="round">
+    <line x1="118" y1="14" x2="118" y2="38"/>
+    <line x1="118" y1="198" x2="118" y2="222"/>
+    <line x1="14" y1="118" x2="38" y2="118"/>
+    <line x1="198" y1="118" x2="222" y2="118"/>
+  </g>
+  <!-- Comment bubble tail -->
+  <path d="M168 168 L214 214 L176 214 L176 188 Z" fill="#ffffff" opacity="0.92"/>
+</svg>

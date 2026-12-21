@@ -1,0 +1,6 @@
+# Development-only files: excluded from the release zip (see .github/workflows/deploy.yml),
+# so Plugin Check scans of this checkout should skip them too (--use-pcpignore).
+.github/
+.gitignore
+AGENTS.md
+.omp/

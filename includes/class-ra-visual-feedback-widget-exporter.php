@@ -59,39 +59,43 @@ class RA_Visual_Feedback_Widget_Exporter {
 	public static function fetch_threads( array $filters = array() ): array {
 		global $wpdb;
 
-		$table  = RA_Visual_Feedback_Widget_Activator::get_feedback_table_name();
-		$where  = array( '1 = 1' );
-		$params = array();
+		$table = RA_Visual_Feedback_Widget_Activator::get_feedback_table_name();
+		$where = array( '1 = 1' );
 
 		$status = isset( $filters['status'] ) ? sanitize_key( (string) $filters['status'] ) : '';
 		if ( 'open' === $status || 'resolved' === $status ) {
-			$where[]  = 'status = %s';
-			$params[] = $status;
+			$where[] = $wpdb->prepare( 'status = %s', $status );
 		}
 
 		$priority = isset( $filters['priority'] )
 			? RA_Visual_Feedback_Widget_Plugin::sanitize_priority( (string) $filters['priority'] )
 			: null;
 		if ( null !== $priority ) {
-			$where[]  = 'priority = %s';
-			$params[] = $priority;
+			$where[] = $wpdb->prepare( 'priority = %s', $priority );
 		}
 
 		$search = isset( $filters['s'] ) ? sanitize_text_field( (string) $filters['s'] ) : '';
 		if ( '' !== $search ) {
-			$like     = '%' . $wpdb->esc_like( $search ) . '%';
-			$where[]  = '(content LIKE %s OR author_name LIKE %s OR author_email LIKE %s OR page_url LIKE %s)';
-			$params[] = $like;
-			$params[] = $like;
-			$params[] = $like;
-			$params[] = $like;
+			$like    = '%' . $wpdb->esc_like( $search ) . '%';
+			$where[] = $wpdb->prepare(
+				'(content LIKE %s OR author_name LIKE %s OR author_email LIKE %s OR page_url LIKE %s)',
+				$like,
+				$like,
+				$like,
+				$like
+			);
 		}
 
-		$sql    = 'SELECT * FROM %i WHERE ' . implode( ' AND ', $where ) . ' ORDER BY created_at ASC, id ASC'; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built from fixed fragments holding %s placeholders; values are bound via prepare() below with the table as %i.
-		$params = array_merge( array( $table ), $params );
+		$where_sql = implode( ' AND ', $where );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $where holds %s placeholders; replacement values are validated and bound via prepare().
-		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_sql is imploded from prepare() fragments above holding validated filter values.
+				"SELECT * FROM %i WHERE {$where_sql} ORDER BY created_at ASC, id ASC",
+				$table
+			),
+			ARRAY_A
+		);
 		return is_array( $rows ) ? $rows : array();
 	}
 

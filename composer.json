@@ -3,6 +3,15 @@
     "description": "Turn WordPress pages into collaborative visual feedback workspaces. Users can switch into comment mode, click DOM elements, leave anchored comments, reply in threads, and resolve discussions.",
     "type": "project",
     "require": {},
+    "require-dev": {
+        "squizlabs/php_codesniffer": "^3.13.4",
+        "wp-coding-standards/wpcs": "^3.3"
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        }
+    },
     "authors": [
         {
             "name": "Rotsen Mark Acob",

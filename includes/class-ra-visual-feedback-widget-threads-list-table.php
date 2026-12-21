@@ -428,46 +428,53 @@ class RA_Visual_Feedback_Widget_Threads_List_Table extends WP_List_Table {
 		$orderby         = in_array( $orderby, $allowed_orderby, true ) ? $orderby : 'created_at';
 		$order           = 'ASC' === $order ? 'ASC' : 'DESC';
 
-		$where  = '1=1';
-		$params = array();
+		$where = array( '1 = 1' );
 
 		if ( '' !== $search ) {
-			$like   = '%' . $wpdb->esc_like( $search ) . '%';
-			$where .= ' AND (content LIKE %s OR page_url LIKE %s OR page_title LIKE %s OR author_name LIKE %s OR author_email LIKE %s)';
-			$params = array_merge( $params, array( $like, $like, $like, $like, $like ) );
+			$like    = '%' . $wpdb->esc_like( $search ) . '%';
+			$where[] = $wpdb->prepare(
+				'(content LIKE %s OR page_url LIKE %s OR page_title LIKE %s OR author_name LIKE %s OR author_email LIKE %s)',
+				$like,
+				$like,
+				$like,
+				$like,
+				$like
+			);
 		}
 
 		if ( in_array( $status, array( 'open', 'resolved' ), true ) ) {
-			$where   .= ' AND status = %s';
-			$params[] = $status;
+			$where[] = $wpdb->prepare( 'status = %s', $status );
 		}
 
 		if ( in_array( $priority, array( 'normal', 'important', 'high' ), true ) ) {
-			$where   .= ' AND priority = %s';
-			$params[] = $priority;
+			$where[] = $wpdb->prepare( 'priority = %s', $priority );
 		}
+
+		$where_sql = implode( ' AND ', $where );
+		// $orderby/$order are allowlisted above, so sanitize_sql_orderby() always returns a string here.
+		$order_by = sanitize_sql_orderby( $orderby . ' ' . $order );
 
 		$per_page     = self::PER_PAGE;
 		$current_page = $this->get_pagenum();
 		$offset       = ( $current_page - 1 ) * $per_page;
 
 		$total_items = (int) $wpdb->get_var(
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $where is built from fixed fragments holding %s placeholders; replacement values are validated and bound via prepare().
 			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built from fixed fragments holding %s placeholders.
-				"SELECT COUNT(*) FROM %i WHERE {$where}",
-				...array_merge( array( $feedback_table ), $params ),
-			),
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_sql is imploded from prepare() fragments above holding validated filter values.
+				"SELECT COUNT(*) FROM %i WHERE {$where_sql}",
+				$feedback_table
+			)
 		);
 
 		$items = $wpdb->get_results(
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $where holds %s placeholders; $orderby and $order are allowlisted; values are bound via prepare().
 			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where holds %s placeholders; $orderby and $order are allowlisted.
-				"SELECT * FROM %i WHERE {$where} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d",
-				...array_merge( array( $feedback_table ), $params, array( $per_page, $offset ) ),
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_sql is imploded from prepare() fragments above; $order_by passes sanitize_sql_orderby().
+				"SELECT * FROM %i WHERE {$where_sql} ORDER BY {$order_by} LIMIT %d OFFSET %d", // nosemgrep: php.lang.security.injection.tainted-sql-string.tainted-sql-string, php.lang.security.injection.tainted-callable.tainted-callable -- $order_by is allowlisted orderby/order through sanitize_sql_orderby() above; $where_sql is built from prepare() fragments.
+				$feedback_table,
+				$per_page,
+				$offset
 			),
-			ARRAY_A,
+			ARRAY_A
 		);
 
 		$reply_counts = $this->get_reply_counts( $items, $replies_table );

@@ -22,7 +22,7 @@ WordPress plugin (PHP 7.4+, WP 6.4+). Turns any page into a collaborative visual
 ## Key Directories
 
 - `includes/` — all PHP classes, flat, `RA_Visual_Feedback_Widget_*` prefix.
-- `includes/storage/` — `interface-...-storage-provider.php` + `WP_Media` (default), `S3` (custom SigV4), `FTP`, `WebDAV`. Extend via `ra_visual_feedback_widget_storage_providers` filter.
+- `includes/storage/` — `interface-...-storage-provider.php` + `WP_Media` (default), `S3` (custom SigV4). Extend via `ra_visual_feedback_widget_storage_providers` filter.
 - `src/` — TS widget: `main.ts` (controller, 899 lines), `api.ts`, `state.ts`, `types.ts`, `ui.ts` (~860 lines templates), `editor.ts` (lazy Quill), `screenshot.ts` (lazy html2canvas), `utils.ts`, `style.css` (BEM-ish `ra-visual-feedback-*`, `[data-theme]` vars, root `z-index:999999; pointer-events:none`).
 - `assets/dist/` — committed Vite output: `widget.js` (entry), `widget.css` (+ Quill snow), `quill.js` + `html2canvas.esm.js` (dynamic-import chunks). `assets/lib/` are unused legacy copies, excluded from zips.
 - `assets/js/admin-clickup.js` + `assets/css/admin-clickup.css` — hand-written IIFE 5-step ClickUp wizard (not Vite-built), reads `CMClickUpData`.
@@ -65,7 +65,8 @@ Rebuild `assets/dist/` and commit before tagging — CI never runs npm.
 - Runtime: PHP 7.4+ (CI packages on PHP 8.3 + `mbstring,openssl,json,dom,curl`), WP 6.4+ (tested to 7.1), Node 18/20+ implied (Vite 5, no `engines`/`.nvmrc`), browser `es2020`.
 - Package manager: npm only (`package-lock.json` v3 committed; `yarn/pnpm` locks ignored). Composer manifest is empty; `vendor/autoload.php` loaded only if present.
 - Build: `tsc` is typecheck-only; Vite emits fixed names (`[name].js/[name].[ext]`, `sourcemap:false`). Admin ClickUp JS/CSS stay hand-written outside Vite.
-- Deploy: push `main`/tag → `composer install --no-dev` → zip (excludes `src/*`, `assets/lib/*`, `node_modules/*`, configs, `AGENTS.md`) → GH release on tags. Keep version strings in sync (currently drifted: PHP const `1.0.13` vs `package.json 1.0.5` vs `readme.txt Stable tag 1.0`).
+- Deploy: push `main`/tag → `composer install --no-dev` → zip (excludes `src/*`, `assets/lib/*`, `node_modules/*`, configs, and dev-only files `.github/`, `.gitignore`, `AGENTS.md`, `.pcpignore`) → GH release on tags. Keep version strings in sync (currently drifted: PHP const `1.0.13` vs `package.json 1.0.5` vs `readme.txt Stable tag 1.0`).
+- Plugin Check (local checkout): `wp plugin check ra-visual-feedback-widget --use-pcpignore` — `.pcpignore` excludes the dev-only files above from the scan; the release zip already omits them. Run dynamic filter queries through per-fragment `$wpdb->prepare()` (and `sanitize_sql_orderby()` for ORDER BY) so `PluginCheck.Security.DirectDB` passes without suppression.
 
 ## Testing & QA
 

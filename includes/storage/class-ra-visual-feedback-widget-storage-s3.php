@@ -53,7 +53,7 @@ class RA_Visual_Feedback_Widget_Storage_S3 implements RA_Visual_Feedback_Widget_
 
 		$key  = $this->build_key( $file_data['name'] );
 		$url  = $this->build_object_url( $key );
-		$body = file_get_contents( $file_data['tmp_name'] );
+		$body = file_get_contents( $file_data['tmp_name'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading local uploaded temp file, not a remote URL.
 
 		if ( false === $body ) {
 			return new WP_Error(

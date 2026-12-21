@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<ruleset name="RA Visual Feedback Widget">
+    <description>Apply WordPress Coding Standards to the plugin.</description>
+
+    <file>./</file>
+    <exclude-pattern>vendor/*</exclude-pattern>
+    <exclude-pattern>node_modules/*</exclude-pattern>
+
+    <arg name="extensions" value="php"/>
+    <arg name="basepath" value="."/>
+
+    <rule ref="WordPress-Core"/>
+    <rule ref="WordPress-Docs"/>
+    <rule ref="WordPress-Extra"/>
+    <config name="prefixes" value="ra_visual_feedback_widget,RA_Visual_Feedback_Widget"/>
+
+    <!-- Disable filename sniff that conflicts with project layout (class files use long class-name.php names). -->
+    <rule ref="WordPress.Files.FileName">
+        <severity>0</severity>
+    </rule>
+
+    <config name="testVersion" value="7.4-"/>
+</ruleset>

@@ -346,7 +346,7 @@ https://example.com/page,"Example page",body &gt; main,120,340,0,0,Jane Doe,jane
 		header( 'X-Robots-Tag: noindex' );
 
 		if ( 'json' === $format ) {
-			echo RA_Visual_Feedback_Widget_Exporter::build_json( $threads ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON export document, not HTML output.
+			echo RA_Visual_Feedback_Widget_Exporter::build_json( $threads ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON export document, not HTML output. nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- JSON attachment download (Content-Type: application/json above), not HTML output.
 		} else {
 			$output = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- CSV download streams to the response body.
 			if ( false !== $output ) {
@@ -561,10 +561,10 @@ https://example.com/page,"Example page",body &gt; main,120,340,0,0,Jane Doe,jane
 							$export_args['s'] = $export_search;
 						}
 						?>
-						<a class="button" href="<?php echo esc_url( add_query_arg( array_merge( $export_args, array( 'format' => 'csv' ) ), admin_url( 'admin-post.php' ) ) ); ?>">
+						<a class="button" href="<?php echo esc_url( add_query_arg( array_merge( $export_args, array( 'format' => 'csv' ) ), admin_url( 'admin-post.php' ) ) ); // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- search term is sanitize_text_field( wp_unslash() ) above and URL is esc_url(). ?>">
 							<?php esc_html_e( 'Export CSV', 'ra-visual-feedback-widget' ); ?>
 						</a>
-						<a class="button" href="<?php echo esc_url( add_query_arg( array_merge( $export_args, array( 'format' => 'json' ) ), admin_url( 'admin-post.php' ) ) ); ?>">
+						<a class="button" href="<?php echo esc_url( add_query_arg( array_merge( $export_args, array( 'format' => 'json' ) ), admin_url( 'admin-post.php' ) ) ); // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- search term is sanitize_text_field( wp_unslash() ) above and URL is esc_url(). ?>">
 							<?php esc_html_e( 'Export JSON', 'ra-visual-feedback-widget' ); ?>
 						</a>
 					</div>

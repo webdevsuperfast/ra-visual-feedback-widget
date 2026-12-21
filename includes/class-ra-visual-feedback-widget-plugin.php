@@ -104,7 +104,291 @@ class RA_Visual_Feedback_Widget_Plugin {
 			// the settings page registers itself as its submenu.
 			new RA_Visual_Feedback_Widget_Threads_Admin();
 			new RA_Visual_Feedback_Widget_Admin();
+
+			add_action( 'admin_init', array( 'RA_Visual_Feedback_Widget_Plugin', 'register_privacy_policy_content' ) );
+			add_filter( 'wp_privacy_personal_data_exporters', array( 'RA_Visual_Feedback_Widget_Plugin', 'register_privacy_data_exporter' ) );
+			add_filter( 'wp_privacy_personal_data_erasers', array( 'RA_Visual_Feedback_Widget_Plugin', 'register_privacy_data_eraser' ) );
 		}
+	}
+
+	/**
+	 * Register suggested privacy policy content.
+	 *
+	 * @return void
+	 */
+	public static function register_privacy_policy_content(): void {
+		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+			return;
+		}
+
+		$content = '<p>' . esc_html__( 'Collaborative Visual Feedback Widget stores feedback threads and replies in custom database tables. Each thread or reply stores the author name and email address, the comment content, the page URL and on-page anchor position, the device context, timestamps, and any attachments or screenshots the author uploaded.', 'ra-visual-feedback-widget' ) . '</p>'
+			. '<p>' . esc_html__( 'When guest access is enabled, a cookie named ra_visual_feedback_guest_access records that a visitor arrived through the guest access link. Its duration is configurable in the plugin settings (30 days by default).', 'ra-visual-feedback-widget' ) . '</p>'
+			. '<p>' . esc_html__( 'This plugin connects to external services only when the site owner configures and enables them: Akismet (comment content and author details are sent for spam checking when the Akismet plugin is active), ClickUp (new threads are pushed to the configured list), and S3 storage (attachments are sent to the configured bucket).', 'ra-visual-feedback-widget' ) . '</p>'
+			. '<p>' . esc_html__( 'Feedback data is retained until it is deleted from the Feedback admin screens, erased through WordPress privacy tools (Tools > Export Personal Data / Erase Personal Data), or the plugin is uninstalled, which removes its tables and settings.', 'ra-visual-feedback-widget' ) . '</p>';
+
+		wp_add_privacy_policy_content(
+			'Collaborative Visual Feedback Widget',
+			wp_kses_post( $content )
+		);
+	}
+
+	/**
+	 * Register the personal data exporter.
+	 *
+	 * @param array<string, array<string, mixed>> $exporters Exporter registrations.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function register_privacy_data_exporter( array $exporters ): array {
+		$exporters['ra-visual-feedback-widget-feedback'] = array(
+			'exporter_friendly_name' => __( 'Visual Feedback Threads', 'ra-visual-feedback-widget' ),
+			'callback'               => array( 'RA_Visual_Feedback_Widget_Plugin', 'export_privacy_feedback_data' ),
+		);
+
+		return $exporters;
+	}
+
+	/**
+	 * Register the personal data eraser.
+	 *
+	 * @param array<string, array<string, mixed>> $erasers Eraser registrations.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function register_privacy_data_eraser( array $erasers ): array {
+		$erasers['ra-visual-feedback-widget-feedback'] = array(
+			'eraser_friendly_name' => __( 'Visual Feedback Threads', 'ra-visual-feedback-widget' ),
+			'callback'             => array( 'RA_Visual_Feedback_Widget_Plugin', 'erase_privacy_feedback_data' ),
+		);
+
+		return $erasers;
+	}
+
+	/**
+	 * Resolve the user ID for a privacy request email, if any.
+	 *
+	 * @param string $email_address Email address from the privacy request.
+	 * @return int User ID or 0.
+	 */
+	protected static function privacy_request_user_id( string $email_address ): int {
+		$user = get_user_by( 'email', $email_address );
+
+		return $user ? (int) $user->ID : 0;
+	}
+
+	/**
+	 * Export feedback threads and replies for one email address.
+	 *
+	 * @param string $email_address Email address from the privacy request.
+	 * @param int    $page          Page of results to export.
+	 * @return array<string, mixed> Export data and completion flag.
+	 */
+	public static function export_privacy_feedback_data( string $email_address, int $page = 1 ): array {
+		global $wpdb;
+
+		$email_address = sanitize_email( $email_address );
+		$page          = max( 1, $page );
+		$per_page      = 100;
+		$offset        = ( $page - 1 ) * $per_page;
+		$user_id       = self::privacy_request_user_id( $email_address );
+
+		$feedback_table = RA_Visual_Feedback_Widget_Activator::get_feedback_table_name();
+		$replies_table  = RA_Visual_Feedback_Widget_Activator::get_replies_table_name();
+
+		if ( $user_id > 0 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Privacy export reads custom feedback tables.
+			$threads = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT * FROM %i WHERE author_email = %s OR author_user_id = %d ORDER BY created_at ASC LIMIT %d OFFSET %d',
+					$feedback_table,
+					$email_address,
+					$user_id,
+					$per_page,
+					$offset
+				),
+				ARRAY_A
+			);
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Privacy export reads custom feedback tables.
+			$replies = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT * FROM %i WHERE author_email = %s OR author_user_id = %d ORDER BY created_at ASC LIMIT %d OFFSET %d',
+					$replies_table,
+					$email_address,
+					$user_id,
+					$per_page,
+					$offset
+				),
+				ARRAY_A
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Privacy export reads custom feedback tables.
+			$threads = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT * FROM %i WHERE author_email = %s ORDER BY created_at ASC LIMIT %d OFFSET %d',
+					$feedback_table,
+					$email_address,
+					$per_page,
+					$offset
+				),
+				ARRAY_A
+			);
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Privacy export reads custom feedback tables.
+			$replies = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT * FROM %i WHERE author_email = %s ORDER BY created_at ASC LIMIT %d OFFSET %d',
+					$replies_table,
+					$email_address,
+					$per_page,
+					$offset
+				),
+				ARRAY_A
+			);
+		}
+
+		$threads = is_array( $threads ) ? $threads : array();
+		$replies = is_array( $replies ) ? $replies : array();
+
+		$data        = array();
+		$group_label = __( 'Visual Feedback Threads', 'ra-visual-feedback-widget' );
+
+		foreach ( $threads as $thread ) {
+			$data[] = array(
+				'group_id'    => 'ra-visual-feedback-widget-feedback',
+				'group_label' => $group_label,
+				'item_id'     => 'thread-' . (int) $thread['id'],
+				'data'        => array(
+					array(
+						'name'  => __( 'Page URL', 'ra-visual-feedback-widget' ),
+						'value' => (string) $thread['page_url'],
+					),
+					array(
+						'name'  => __( 'Page title', 'ra-visual-feedback-widget' ),
+						'value' => (string) $thread['page_title'],
+					),
+					array(
+						'name'  => __( 'Comment', 'ra-visual-feedback-widget' ),
+						'value' => wp_strip_all_tags( (string) $thread['content'] ),
+					),
+					array(
+						'name'  => __( 'Status', 'ra-visual-feedback-widget' ),
+						'value' => (string) $thread['status'],
+					),
+					array(
+						'name'  => __( 'Attachment URL', 'ra-visual-feedback-widget' ),
+						'value' => (string) $thread['attachment_url'],
+					),
+					array(
+						'name'  => __( 'Created', 'ra-visual-feedback-widget' ),
+						'value' => (string) $thread['created_at'],
+					),
+				),
+			);
+		}
+
+		foreach ( $replies as $reply ) {
+			$data[] = array(
+				'group_id'    => 'ra-visual-feedback-widget-feedback',
+				'group_label' => $group_label,
+				'item_id'     => 'reply-' . (int) $reply['id'],
+				'data'        => array(
+					array(
+						'name'  => __( 'Thread ID', 'ra-visual-feedback-widget' ),
+						'value' => (string) (int) $reply['feedback_id'],
+					),
+					array(
+						'name'  => __( 'Reply', 'ra-visual-feedback-widget' ),
+						'value' => wp_strip_all_tags( (string) $reply['content'] ),
+					),
+					array(
+						'name'  => __( 'Attachment URL', 'ra-visual-feedback-widget' ),
+						'value' => (string) $reply['attachment_url'],
+					),
+					array(
+						'name'  => __( 'Created', 'ra-visual-feedback-widget' ),
+						'value' => (string) $reply['created_at'],
+					),
+				),
+			);
+		}
+
+		return array(
+			'data' => $data,
+			'done' => count( $threads ) < $per_page && count( $replies ) < $per_page,
+		);
+	}
+
+	/**
+	 * Erase feedback threads and replies for one email address.
+	 *
+	 * @param string $email_address Email address from the privacy request.
+	 * @param int    $page          Page of results (single pass; unused beyond API compatibility).
+	 * @return array<string, mixed> Removal report.
+	 */
+	public static function erase_privacy_feedback_data( string $email_address, int $page = 1 ): array {
+		global $wpdb;
+
+		unset( $page );
+
+		$email_address = sanitize_email( $email_address );
+
+		if ( '' === $email_address ) {
+			return array(
+				'items_removed'  => 0,
+				'items_retained' => false,
+				'messages'       => array(),
+			);
+		}
+
+		$user_id        = self::privacy_request_user_id( $email_address );
+		$feedback_table = RA_Visual_Feedback_Widget_Activator::get_feedback_table_name();
+		$replies_table  = RA_Visual_Feedback_Widget_Activator::get_replies_table_name();
+
+		if ( $user_id > 0 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Privacy erasure must delete from custom feedback tables.
+			$deleted_replies = $wpdb->query(
+				$wpdb->prepare(
+					'DELETE FROM %i WHERE author_email = %s OR author_user_id = %d OR feedback_id IN (SELECT id FROM %i WHERE author_email = %s OR author_user_id = %d)',
+					$replies_table,
+					$email_address,
+					$user_id,
+					$feedback_table,
+					$email_address,
+					$user_id
+				)
+			);
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Privacy erasure must delete from custom feedback tables.
+			$deleted_threads = $wpdb->query(
+				$wpdb->prepare(
+					'DELETE FROM %i WHERE author_email = %s OR author_user_id = %d',
+					$feedback_table,
+					$email_address,
+					$user_id
+				)
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Privacy erasure must delete from custom feedback tables.
+			$deleted_replies = $wpdb->query(
+				$wpdb->prepare(
+					'DELETE FROM %i WHERE author_email = %s OR feedback_id IN (SELECT id FROM %i WHERE author_email = %s)',
+					$replies_table,
+					$email_address,
+					$feedback_table,
+					$email_address
+				)
+			);
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Privacy erasure must delete from custom feedback tables.
+			$deleted_threads = $wpdb->query(
+				$wpdb->prepare(
+					'DELETE FROM %i WHERE author_email = %s',
+					$feedback_table,
+					$email_address
+				)
+			);
+		}
+
+		return array(
+			'items_removed'  => (int) $deleted_replies + (int) $deleted_threads,
+			'items_retained' => false,
+			'messages'       => array(),
+		);
 	}
 
 	/**
@@ -179,7 +463,7 @@ class RA_Visual_Feedback_Widget_Plugin {
 			: 'jpg,jpeg,png,gif,webp';
 		$settings['storage_provider']           = in_array(
 			$settings['storage_provider'],
-			array( 'wp_media_library', 's3', 'ftp', 'webdav' ),
+			array( 'wp_media_library', 's3' ),
 			true,
 		)
 			? $settings['storage_provider']
