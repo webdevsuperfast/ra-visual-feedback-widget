@@ -93,7 +93,7 @@ jobs:
       # --only-verified keeps third-party false positives out of the gate: a
       # finding here means the credential actually authenticated.
       - name: TruffleHog
-        uses: trufflesecurity/trufflehog@v3.99.9
+        uses: trufflesecurity/trufflehog@v3.100.2
         with:
           path: ./
           version: "3.99.9"
