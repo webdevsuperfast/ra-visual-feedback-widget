@@ -28,8 +28,9 @@ import {
 import {
   initializeRichTextEditors,
   initRichTextEditorsIn,
+  disposeRichTextEditors,
   getEditorPayload,
-  hasRichTextSupport,
+  loadLexical,
 } from './editor';
 import { captureScreenshot } from './screenshot';
 import { escapeHtml, escapeAttribute, roundNumber } from './utils';
@@ -53,7 +54,15 @@ const themeMediaQuery = window.matchMedia
   ? window.matchMedia('(prefers-color-scheme: dark)')
   : null;
 
-init();
+// The html2canvas chunk statically imports ./widget.js (bare, without the
+// ?ver= enqueue query), so the screenshot dynamic import can load a second
+// module graph. Boot only once per page: a second init() would rebuild the
+// root DOM and destroy any open popover.
+const bootWindow = window as Window & { __rafvwBooted?: boolean };
+if (!bootWindow.__rafvwBooted) {
+  bootWindow.__rafvwBooted = true;
+  init();
+}
 
 function init() {
   root.innerHTML = [
@@ -77,7 +86,9 @@ function init() {
   refs.markers = root.querySelector('.ra-visual-feedback-markers');
   refs.popover = root.querySelector('.ra-visual-feedback-popover');
   refs.panel = root.querySelector('.ra-visual-feedback-panel');
-  refs.richTextEditors = {};
+  disposeRichTextEditors(refs);
+  // Preload the Lexical chunk so the first popover renders rich.
+  void loadLexical().catch(() => undefined);
 
   applyTheme();
   renderToolbar(config, state, refs);
@@ -541,6 +552,14 @@ function showPopover(x: number, y: number) {
 
 function closePopover() {
   if (refs.popover) {
+    const popover = refs.popover;
+    Object.entries(refs.richTextEditors).forEach(([editorId, handle]) => {
+      const rootEl = handle.editor.getRootElement();
+      if (rootEl && popover.contains(rootEl)) {
+        handle.dispose();
+        delete refs.richTextEditors[editorId];
+      }
+    });
     refs.popover.hidden = true;
     refs.popover.innerHTML = '';
   }

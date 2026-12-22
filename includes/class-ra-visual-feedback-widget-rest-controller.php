@@ -1504,6 +1504,10 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 		array $thread,
 		array $replies,
 	): array {
+		$content = RA_Visual_Feedback_Widget_Plugin::sanitize_comment_content(
+			$thread['content'],
+		);
+
 		return array(
 			'id'            => (int) $thread['id'],
 			'pageUrl'       => $thread['page_url'],
@@ -1514,9 +1518,9 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 			'anchorY'       => (float) $thread['anchor_y'],
 			'offsetX'       => (float) $thread['offset_x'],
 			'offsetY'       => (float) $thread['offset_y'],
-			'content'       => $thread['content'],
+			'content'       => $content,
 			'contentIsHtml' => RA_Visual_Feedback_Widget_Plugin::comment_content_contains_html(
-				$thread['content'],
+				$content,
 			),
 			'attachmentUrl' => $thread['attachment_url'] ?? '',
 			'attachmentId'  => ! empty( $thread['attachment_id'] )
@@ -1555,15 +1559,18 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 
 		foreach ( $replies as $reply ) {
 			$reply_id           = (int) $reply['id'];
+			$content            = RA_Visual_Feedback_Widget_Plugin::sanitize_comment_content(
+				$reply['content'],
+			);
 			$items[ $reply_id ] = array(
 				'id'            => $reply_id,
 				'feedbackId'    => (int) $reply['feedback_id'],
 				'parentId'      => empty( $reply['parent_reply_id'] )
 					? 0
 					: (int) $reply['parent_reply_id'],
-				'content'       => $reply['content'],
+				'content'       => $content,
 				'contentIsHtml' => RA_Visual_Feedback_Widget_Plugin::comment_content_contains_html(
-					$reply['content'],
+					$content,
 				),
 				'attachmentUrl' => $reply['attachment_url'] ?? '',
 				'attachmentId'  => ! empty( $reply['attachment_id'] )

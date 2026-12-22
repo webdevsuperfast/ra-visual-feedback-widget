@@ -293,8 +293,7 @@ html {
 .ra-visual-feedback-input:focus-visible,
 .ra-visual-feedback-textarea:focus-visible,
 .ra-visual-feedback-toggle input:focus-visible,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow button:focus-visible,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow .ql-picker-label:focus-visible,
+.ra-visual-feedback-rich-text-toolbar button:focus-visible,
 .ra-visual-feedback-device-option:focus-visible,
 .ra-visual-feedback-device-custom__input:focus-visible,
 .ra-visual-feedback-device-custom__apply:focus-visible,
@@ -1045,7 +1044,7 @@ body:has(.ra-visual-feedback-root) {
     outline-offset: 2px;
 }
 
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow {
+.ra-visual-feedback-rich-text-toolbar {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -1055,83 +1054,128 @@ body:has(.ra-visual-feedback-root) {
     background: var(--ra-visual-feedback-bg-muted);
 }
 
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow .ql-formats {
+.ra-visual-feedback-rich-text-toolbar__group {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    margin-right: 0;
 }
 
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow button,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow .ql-picker-label {
+.ra-visual-feedback-rich-text-toolbar button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    /*width: 27px;
-    height: 27px;*/
     width: clamp(1.313rem, 0.671vw + 0.882rem, 1.688rem);
     height: clamp(1.313rem, 0.671vw + 0.882rem, 1.688rem);
     margin: 0;
+    padding: 0;
+    border: 0;
     border-radius: 10px;
+    background: transparent;
+    color: var(--ra-visual-feedback-text-muted);
+    font: inherit;
+    cursor: pointer;
     transition:
         background-color 160ms ease,
         color 160ms ease,
         box-shadow 180ms ease;
 }
 
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow button:hover,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow button.ql-active,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow .ql-picker-label:hover,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow .ql-picker-label.ql-active {
+.ra-visual-feedback-rich-text-toolbar button svg {
+    width: 16px;
+    height: 16px;
+}
+
+.ra-visual-feedback-rich-text-toolbar button:hover,
+.ra-visual-feedback-rich-text-toolbar button.is-active {
     background: var(--ra-visual-feedback-accent-faint);
+    color: var(--ra-visual-feedback-accent-strong);
 }
 
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow .ql-stroke {
-    stroke: var(--ra-visual-feedback-text-muted);
-}
-
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow .ql-fill {
-    fill: var(--ra-visual-feedback-text-muted);
-}
-
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow button:hover .ql-stroke,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow button.ql-active .ql-stroke,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow .ql-picker-label:hover .ql-stroke,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow
-    .ql-picker-label.ql-active
-    .ql-stroke {
-    stroke: var(--ra-visual-feedback-accent-strong);
-}
-
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow button:hover .ql-fill,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow button.ql-active .ql-fill,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow .ql-picker-label:hover .ql-fill,
-.ra-visual-feedback-rich-text-toolbar.ql-toolbar.ql-snow
-    .ql-picker-label.ql-active
-    .ql-fill {
-    fill: var(--ra-visual-feedback-accent-strong);
-}
-
-.ra-visual-feedback-rich-text.ql-container.ql-snow {
-    border: 0;
-    font: inherit;
-    color: var(--ra-visual-feedback-text-strong);
-    background: transparent;
-}
-
-.ra-visual-feedback-rich-text .ql-editor {
+.ra-visual-feedback-rich-text[data-rich-text-editor] {
+    position: relative;
     min-height: 124px;
     padding: 12px 13px;
+    border: 0;
+    background: transparent;
     color: var(--ra-visual-feedback-text-strong);
     font: inherit;
     line-height: 1.55;
+    outline: none;
 }
 
-.ra-visual-feedback-rich-text .ql-editor.ql-blank::before {
+.ra-visual-feedback-rich-text[data-rich-text-editor][data-placeholder]:has(> :only-child > br:only-child)::before {
+    content: attr(data-placeholder);
+    position: absolute;
+    top: 12px;
     left: 13px;
     right: 13px;
     color: var(--ra-visual-feedback-text-faint);
-    font-style: normal;
+    pointer-events: none;
+}
+
+.ra-visual-feedback-rich-text .ra-vfw-p {
+    margin: 0 0 0.8em;
+}
+
+.ra-visual-feedback-rich-text .ra-vfw-p:last-child {
+    margin-bottom: 0;
+}
+
+.ra-visual-feedback-rich-text .ra-vfw-bold {
+    font-weight: 700;
+}
+
+.ra-visual-feedback-rich-text .ra-vfw-italic {
+    font-style: italic;
+}
+
+.ra-visual-feedback-rich-text .ra-vfw-underline {
+    text-decoration: underline;
+}
+
+.ra-visual-feedback-rich-text .ra-vfw-strikethrough {
+    text-decoration: line-through;
+}
+
+.ra-visual-feedback-rich-text .ra-vfw-inline-code {
+    padding: 0.15em 0.4em;
+    border-radius: 999px;
+    background: var(--ra-visual-feedback-bg-soft);
+    font-family:
+        ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.92em;
+}
+
+.ra-visual-feedback-rich-text .ra-vfw-quote {
+    margin: 0.9em 0 0;
+    padding: 0.85em 1em;
+    border-left: 3px solid var(--ra-visual-feedback-accent);
+    border-radius: 0 12px 12px 0;
+    background: var(--ra-visual-feedback-accent-faint);
+    color: var(--ra-visual-feedback-text-muted);
+}
+
+.ra-visual-feedback-rich-text .ra-vfw-ul,
+.ra-visual-feedback-rich-text .ra-vfw-ol {
+    margin: 0.8em 0 0;
+    padding-left: 1.3em;
+}
+
+.ra-visual-feedback-rich-text .ra-vfw-code {
+    margin: 0.9em 0 0;
+    padding: 0.9em 1em;
+    border-radius: 12px;
+    background: var(--ra-visual-feedback-bg-soft);
+    color: var(--ra-visual-feedback-text-strong);
+    font-family:
+        ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    overflow-x: auto;
+}
+
+.ra-visual-feedback-rich-text .ra-vfw-link {
+    color: var(--ra-visual-feedback-accent-strong);
+    text-decoration-thickness: 0.08em;
+    text-underline-offset: 0.16em;
 }
 
 .ra-visual-feedback-input,
@@ -1495,7 +1539,7 @@ html:not(.admin-bar) .ra-visual-feedback-notice {
         padding-bottom: 10px;
     }
 
-    .ra-visual-feedback-rich-text .ql-editor {
+    .ra-visual-feedback-rich-text[data-rich-text-editor] {
         min-height: 72px;
     }
 

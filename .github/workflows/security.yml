@@ -43,7 +43,7 @@ jobs:
 
       # Exits non-zero when a lockfile resolves to a known advisory.
       # composer.lock carries the PHPCS tooling; package-lock.json carries
-      # the actual JS dependencies (Vite, Quill, html2canvas).
+      # the actual JS dependencies (Vite, Lexical, html2canvas).
       - name: Scan lockfiles against the OSV database
         uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
         with:

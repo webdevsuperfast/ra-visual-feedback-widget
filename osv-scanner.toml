@@ -1,9 +1,3 @@
 # OSV-Scanner config. Ignored advisories must carry a reason and an exit path.
-
-[[IgnoredVulns]]
-id = "GHSA-v3m3-f69x-jf25"
-# Quill XSS via HTML export. 2.0.3 is the latest release; no fixed version
-# exists yet. Re-test on every Quill update and delete this entry once a
-# fixed release is adopted. Comment HTML is sanitized server-side on save
-# (wp_kses_post) before it is rendered or loaded back into the editor.
-reason = "No fixed Quill release available (2.0.3 is latest); revisit on upgrade."
+# No ignored advisories: the Quill GHSA-v3m3-f69x-jf25 entry was removed
+# when the editor moved to Lexical (both lockfiles scan clean).

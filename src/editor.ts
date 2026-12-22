@@ -1,41 +1,74 @@
-import type { WidgetRefs, EditorPayload } from './types';
+import type { WidgetRefs, EditorPayload, RichTextHandle } from './types';
 import { cssEscape } from './utils';
-import 'quill/dist/quill.snow.css';
 
-let Quill: any = null;
+type LexicalRuntimeModule = typeof import('./lexical-editor');
 
-export async function loadQuill(): Promise<any> {
-  if (!Quill) {
-    const module = await import('quill');
-    Quill = module.default || module;
+let lexicalModule: LexicalRuntimeModule | null = null;
+
+export async function loadLexical(): Promise<LexicalRuntimeModule> {
+  if (!lexicalModule) {
+    lexicalModule = await import('./lexical-editor');
   }
-  return Quill;
+  return lexicalModule;
 }
 
 export function hasRichTextSupport(): boolean {
-  return typeof (window as any).Quill === 'function' || Quill !== null;
+  return lexicalModule !== null;
+}
+
+export function disposeRichTextEditors(refs: WidgetRefs): void {
+  const handles = Object.values(refs.richTextEditors);
+  refs.richTextEditors = {};
+  handles.forEach((handle) => {
+    handle.dispose();
+  });
 }
 
 export function initializeRichTextEditors(refs: WidgetRefs, container?: HTMLElement): void {
   if (container) {
-    initRichTextEditorsIn(refs, container);
+    void initRichTextEditorsIn(refs, container);
     return;
   }
 
-  refs.richTextEditors = {};
+  disposeRichTextEditors(refs);
   if (refs.panel) {
-    initRichTextEditorsIn(refs, refs.panel);
+    void initRichTextEditorsIn(refs, refs.panel);
   }
 }
 
-export async function initRichTextEditorsIn(refs: WidgetRefs, container: HTMLElement): Promise<void> {
-  if (!hasRichTextSupport() || !container) {
+export async function initRichTextEditorsIn(
+  refs: WidgetRefs,
+  container: HTMLElement
+): Promise<void> {
+  if (!container) {
     return;
   }
 
-  const QuillClass = await loadQuill();
+  let runtime: LexicalRuntimeModule;
+  try {
+    runtime = await loadLexical();
+  } catch {
+    // Lexical chunk failed to load: swap rich shells for textareas.
+    container.querySelectorAll('[data-rich-text-editor]').forEach((editorElement) => {
+      if (!(editorElement instanceof HTMLElement)) {
+        return;
+      }
+      const shell = editorElement.closest('.ra-visual-feedback-rich-text-shell');
+      const textarea = container.ownerDocument.createElement('textarea');
+      textarea.className = 'ra-visual-feedback-textarea';
+      textarea.name = 'content';
+      textarea.placeholder = editorElement.getAttribute('data-placeholder') || '';
+      textarea.value = editorElement.getAttribute('data-initial-content') || '';
+      (shell || editorElement).replaceWith(textarea);
+    });
+    return;
+  }
 
-  container.querySelectorAll('[data-rich-text-editor]').forEach(function (editorElement) {
+  container.querySelectorAll('[data-rich-text-editor]').forEach((editorElement) => {
+    if (!(editorElement instanceof HTMLElement)) {
+      return;
+    }
+
     const editorId = editorElement.getAttribute('data-editor-id') || '';
     const toolbarId = editorElement.getAttribute('data-toolbar-id') || '';
     const labelId = editorElement.getAttribute('data-label-id') || '';
@@ -44,65 +77,67 @@ export async function initRichTextEditorsIn(refs: WidgetRefs, container: HTMLEle
       .closest('.ra-visual-feedback-field')
       ?.querySelector('input[name="content"]') as HTMLInputElement | null;
 
-    const quill = new QuillClass(editorElement, {
-      theme: 'snow',
+    const existing = refs.richTextEditors[editorId];
+    if (existing && existing.editor.getRootElement() === editorElement) {
+      return;
+    }
+    if (existing) {
+      existing.dispose();
+    }
+
+    let toolbarEl: HTMLElement | null = null;
+    if (toolbarId) {
+      toolbarEl =
+        editorElement
+          .closest('.ra-visual-feedback-rich-text-shell')
+          ?.querySelector<HTMLElement>('#' + cssEscape(toolbarId)) ||
+        (container.ownerDocument.getElementById(toolbarId) as HTMLElement | null);
+    }
+
+    const handle = runtime.createRichTextEditor(editorElement, editorId, {
       placeholder: placeholder,
-      modules: {
-        toolbar: '#' + cssEscape(toolbarId),
-        history: {
-          userOnly: true,
-        },
-      },
+      labelId: labelId,
+      hiddenInput: hiddenInput,
+      toolbarEl: toolbarEl,
+      linkPromptLabel:
+        editorElement.getAttribute('data-link-prompt-label') || undefined,
+      linkInvalidMessage:
+        editorElement.getAttribute('data-link-invalid-message') || undefined,
     });
+
+    refs.richTextEditors[editorId] = handle;
 
     const initialContent = editorElement.getAttribute('data-initial-content');
-
     if (initialContent) {
-      quill.root.innerHTML = initialContent;
+      handle.setHtml(initialContent);
     }
-
-    const editorRoot = editorElement.querySelector('.ql-editor');
-
-    if (editorRoot) {
-      editorRoot.setAttribute('aria-labelledby', labelId);
-      editorRoot.setAttribute('aria-multiline', 'true');
-    }
-
-    if (hiddenInput) {
-      hiddenInput.value = getRichTextHtml(quill);
-    }
-
-    quill.on('text-change', function () {
-      if (hiddenInput) {
-        hiddenInput.value = getRichTextHtml(quill);
-      }
-    });
-
-    refs.richTextEditors[editorId] = quill;
   });
 }
 
-export function getEditorPayload(refs: WidgetRefs, form: HTMLFormElement | null): EditorPayload | null {
-  if (!form || !hasRichTextSupport()) {
+export function getEditorPayload(
+  refs: WidgetRefs,
+  form: HTMLFormElement | null
+): EditorPayload | null {
+  if (!form) {
     return null;
   }
 
   const editorElement = form.querySelector('[data-rich-text-editor]');
-
   if (!editorElement) {
     return null;
   }
 
   const editorId = editorElement.getAttribute('data-editor-id') || '';
-  const quill = refs.richTextEditors[editorId];
-
-  if (!quill) {
+  const handle = refs.richTextEditors[editorId];
+  if (!handle) {
     return null;
   }
 
-  const html = getRichTextHtml(quill);
-  const text = getRichTextText(quill);
-  const hiddenInput = form.querySelector('input[name="content"]') as HTMLInputElement | null;
+  const html = handle.getHtml();
+  const text = handle.getText();
+  const hiddenInput = form.querySelector(
+    'input[name="content"]'
+  ) as HTMLInputElement | null;
 
   if (hiddenInput) {
     hiddenInput.value = html;
@@ -114,12 +149,10 @@ export function getEditorPayload(refs: WidgetRefs, form: HTMLFormElement | null)
   };
 }
 
-export function getRichTextHtml(quill: any): string {
-  return getRichTextText(quill) ? quill.root.innerHTML : '';
+export function getRichTextHtml(handle: RichTextHandle): string {
+  return handle.getHtml();
 }
 
-export function getRichTextText(quill: any): string {
-  return String(quill.getText() || '')
-    .replace(/\u00a0/g, ' ')
-    .trim();
+export function getRichTextText(handle: RichTextHandle): string {
+  return handle.getText();
 }

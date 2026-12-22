@@ -1,3 +1,22 @@
+import type { LexicalEditorWithDispose } from '@lexical/extension';
+
+export type TextFormat = 'bold' | 'italic' | 'underline' | 'strikethrough';
+
+export type BlockType = 'quote' | 'code';
+
+export interface RichTextHandle {
+  editor: LexicalEditorWithDispose;
+  dispose(): void;
+  getHtml(): string;
+  getText(): string;
+  setHtml(html: string): void;
+  dispatchFormat(format: TextFormat): void;
+  toggleList(ordered: boolean): void;
+  toggleBlock(block: BlockType): void;
+  toggleLink(url: string | null): void;
+  clearFormatting(): void;
+}
+
 export interface WidgetConfig {
   restUrl: string;
   nonce: string;
@@ -123,5 +142,5 @@ export interface WidgetRefs {
   markers: HTMLElement | null;
   popover: HTMLElement | null;
   panel: HTMLElement | null;
-  richTextEditors: Record<string, any>;
+  richTextEditors: Record<string, RichTextHandle>;
 }

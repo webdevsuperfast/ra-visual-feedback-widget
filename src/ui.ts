@@ -1,5 +1,5 @@
 import type { WidgetConfig, WidgetState, WidgetRefs, Thread, Reply, DevicePreset } from './types';
-import { initializeRichTextEditors } from './editor';
+import { disposeRichTextEditors, initializeRichTextEditors } from './editor';
 import {
   escapeHtml,
   escapeAttribute,
@@ -14,7 +14,6 @@ import {
   renderAttachmentMarkup,
   renderScreenshotMarkup,
 } from './utils';
-import { hasRichTextSupport } from './editor';
 
 export const THREADS_PER_PAGE = 10;
 
@@ -152,10 +151,10 @@ export function renderPanel(config: WidgetConfig, state: WidgetState, refs: Widg
   refs.panel.classList.toggle('is-open', !!state.panelOpen);
 
   if (!state.panelOpen) {
-    refs.panel.innerHTML = '';
     if (!state.popoverOpen) {
-      refs.richTextEditors = {};
+      disposeRichTextEditors(refs);
     }
+    refs.panel.innerHTML = '';
     return;
   }
 
@@ -572,7 +571,7 @@ function renderEditForm(
     '" data-reply-id="',
     escapeAttribute(String(replyId)),
     '">',
-    renderContentField(editorId, config.strings.editComment, config.strings.editComment, initialContent),
+    renderContentField(editorId, config.strings.editComment, config.strings.editComment, initialContent, config.strings),
     '<div class="ra-visual-feedback-form__actions">',
     '<button type="submit" class="ra-visual-feedback-submit">',
     contentWithIcon(state.busy ? config.strings.saving : config.strings.saveChanges, 'yes'),
@@ -613,7 +612,9 @@ function renderReplyForm(config: WidgetConfig, state: WidgetState, thread: Threa
     renderContentField(
       'reply',
       config.strings.writeReply,
-      config.strings.writeReply
+      config.strings.writeReply,
+      '',
+      config.strings
     ),
     renderAttachmentField(config, state, 'reply-attachment'),
     '<div class="ra-visual-feedback-form__actions">',
@@ -632,19 +633,9 @@ export function renderContentField(
   editorId: string,
   label: string,
   placeholder: string,
-  initialValue: string = ''
+  initialValue: string = '',
+  strings?: Record<string, string>
 ): string {
-  if (!hasRichTextSupport()) {
-    return [
-      '<label>',
-      escapeHtml(label),
-      '<textarea class="ra-visual-feedback-textarea" name="content" required>',
-      escapeHtml(initialValue),
-      '</textarea>',
-      '</label>',
-    ].join('');
-  }
-
   const labelId = 'ra-visual-feedback-editor-label-' + editorId;
   const toolbarId = 'ra-visual-feedback-editor-toolbar-' + editorId;
 
@@ -656,7 +647,7 @@ export function renderContentField(
     escapeHtml(label),
     '</div>',
     '<div class="ra-visual-feedback-rich-text-shell">',
-    renderRichTextToolbar(toolbarId),
+    renderRichTextToolbar(toolbarId, strings),
     '<div class="ra-visual-feedback-rich-text" data-rich-text-editor="true" data-editor-id="',
     escapeAttribute(editorId),
     '" data-toolbar-id="',
@@ -665,6 +656,12 @@ export function renderContentField(
     escapeAttribute(labelId),
     '" data-placeholder="',
     escapeAttribute(placeholder),
+    '" data-link-prompt-label="',
+    escapeAttribute((strings && strings.formatLinkUrlPrompt) || 'Link URL'),
+    '" data-link-invalid-message="',
+    escapeAttribute(
+      (strings && strings.formatLinkUrlInvalid) || 'Please enter a valid URL.'
+    ),
     '" data-initial-content="',
     escapeAttribute(initialValue),
     '"></div>',
@@ -684,41 +681,81 @@ function renderRichTextToolbar(toolbarId: string, strings?: Record<string, strin
     '" aria-label="',
     escapeAttribute(s.formattingToolbar || 'Formatting toolbar'),
     '">',
-    '<span class="ql-formats">',
-    '<button type="button" class="ql-bold" aria-label="',
+    '<span class="ra-visual-feedback-rich-text-toolbar__group">',
+    '<button type="button" data-lexical-format="bold" aria-pressed="false" aria-label="',
     escapeAttribute(s.formatBold || 'Bold'),
-    '"></button>',
-    '<button type="button" class="ql-italic" aria-label="',
+    '" title="',
+    escapeAttribute(s.formatBold || 'Bold'),
+    '">',
+    iconMarkup('format-bold'),
+    '</button>',
+    '<button type="button" data-lexical-format="italic" aria-pressed="false" aria-label="',
     escapeAttribute(s.formatItalic || 'Italic'),
-    '"></button>',
-    '<button type="button" class="ql-underline" aria-label="',
+    '" title="',
+    escapeAttribute(s.formatItalic || 'Italic'),
+    '">',
+    iconMarkup('format-italic'),
+    '</button>',
+    '<button type="button" data-lexical-format="underline" aria-pressed="false" aria-label="',
     escapeAttribute(s.formatUnderline || 'Underline'),
-    '"></button>',
-    '<button type="button" class="ql-strike" aria-label="',
+    '" title="',
+    escapeAttribute(s.formatUnderline || 'Underline'),
+    '">',
+    iconMarkup('format-underline'),
+    '</button>',
+    '<button type="button" data-lexical-format="strikethrough" aria-pressed="false" aria-label="',
     escapeAttribute(s.formatStrike || 'Strikethrough'),
-    '"></button>',
+    '" title="',
+    escapeAttribute(s.formatStrike || 'Strikethrough'),
+    '">',
+    iconMarkup('format-strike'),
+    '</button>',
     '</span>',
-    '<span class="ql-formats">',
-    '<button type="button" class="ql-list" value="ordered" aria-label="',
+    '<span class="ra-visual-feedback-rich-text-toolbar__group">',
+    '<button type="button" data-lexical-list="ordered" aria-pressed="false" aria-label="',
     escapeAttribute(s.formatOrderedList || 'Numbered list'),
-    '"></button>',
-    '<button type="button" class="ql-list" value="bullet" aria-label="',
+    '" title="',
+    escapeAttribute(s.formatOrderedList || 'Numbered list'),
+    '">',
+    iconMarkup('format-list-ordered'),
+    '</button>',
+    '<button type="button" data-lexical-list="bullet" aria-pressed="false" aria-label="',
     escapeAttribute(s.formatBulletList || 'Bullet list'),
-    '"></button>',
+    '" title="',
+    escapeAttribute(s.formatBulletList || 'Bullet list'),
+    '">',
+    iconMarkup('format-list'),
+    '</button>',
     '</span>',
-    '<span class="ql-formats">',
-    '<button type="button" class="ql-blockquote" aria-label="',
+    '<span class="ra-visual-feedback-rich-text-toolbar__group">',
+    '<button type="button" data-lexical-block="quote" aria-pressed="false" aria-label="',
     escapeAttribute(s.formatQuote || 'Blockquote'),
-    '"></button>',
-    '<button type="button" class="ql-code-block" aria-label="',
+    '" title="',
+    escapeAttribute(s.formatQuote || 'Blockquote'),
+    '">',
+    iconMarkup('format-quote'),
+    '</button>',
+    '<button type="button" data-lexical-block="code" aria-pressed="false" aria-label="',
     escapeAttribute(s.formatCodeBlock || 'Code block'),
-    '"></button>',
-    '<button type="button" class="ql-link" aria-label="',
+    '" title="',
+    escapeAttribute(s.formatCodeBlock || 'Code block'),
+    '">',
+    iconMarkup('format-code'),
+    '</button>',
+    '<button type="button" data-lexical-link="true" aria-label="',
     escapeAttribute(s.formatLink || 'Insert link'),
-    '"></button>',
-    '<button type="button" class="ql-clean" aria-label="',
+    '" title="',
+    escapeAttribute(s.formatLink || 'Insert link'),
+    '">',
+    iconMarkup('format-link'),
+    '</button>',
+    '<button type="button" data-lexical-action="clear" aria-label="',
     escapeAttribute(s.formatClear || 'Clear formatting'),
-    '"></button>',
+    '" title="',
+    escapeAttribute(s.formatClear || 'Clear formatting'),
+    '">',
+    iconMarkup('format-clear'),
+    '</button>',
     '</span>',
     '</div>',
   ].join('');
@@ -892,7 +929,9 @@ export function renderPopoverContent(config: WidgetConfig, state: WidgetState, r
     renderContentField(
       'thread',
       config.strings.writeComment,
-      config.strings.writeComment
+      config.strings.writeComment,
+      '',
+      config.strings
     ),
     renderAttachmentField(config, state, 'thread-attachment'),
     '<div class="ra-visual-feedback-form__actions">',

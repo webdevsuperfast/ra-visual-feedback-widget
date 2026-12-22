@@ -318,7 +318,15 @@ class RA_Visual_Feedback_Widget_Frontend {
 					'Insert link',
 					'ra-visual-feedback-widget',
 				),
-				'formatClear'          => esc_html__(
+				'formatLinkUrlPrompt'   => esc_html__(
+					'Link URL',
+					'ra-visual-feedback-widget',
+				),
+				'formatLinkUrlInvalid'  => esc_html__(
+					'Please enter a valid URL (https://, http://, mailto:, tel:, or a relative path).',
+					'ra-visual-feedback-widget',
+				),
+				'formatClear'           => esc_html__(
 					'Clear formatting',
 					'ra-visual-feedback-widget',
 				),

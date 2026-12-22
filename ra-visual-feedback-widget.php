@@ -3,7 +3,7 @@
  * Plugin Name: Collaborative Visual Feedback Widget
  * Plugin URI: https://github.com/webdevsuperfast/ra-visual-feedback-widget
  * Description: Turn WordPress pages into collaborative visual feedback workspaces with anchored threaded comments.
- * Version: 1.0
+ * Version: 1.1.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Rotsen Mark Acob
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit();
 }
 
-define( 'RA_VISUAL_FEEDBACK_WIDGET_VERSION', '1.0' );
+define( 'RA_VISUAL_FEEDBACK_WIDGET_VERSION', '1.1.0' );
 define( 'RA_VISUAL_FEEDBACK_WIDGET_FILE', __FILE__ );
 define( 'RA_VISUAL_FEEDBACK_WIDGET_PATH', plugin_dir_path( __FILE__ ) );
 define( 'RA_VISUAL_FEEDBACK_WIDGET_URL', plugin_dir_url( __FILE__ ) );
