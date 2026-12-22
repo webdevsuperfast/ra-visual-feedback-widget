@@ -31,3 +31,4 @@ pnpm-lock.yaml
 .agents
 CLAUDE.md
 .omp
+MIGRATION-*.md
