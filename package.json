@@ -19,7 +19,7 @@
     "@lexical/rich-text": "0.54.0",
     "@lexical/selection": "0.54.0",
     "@lexical/utils": "0.54.0",
-    "@lucide/icons": "^1.86.0",
+    "@lucide/icons": "^1.96.0",
     "html2canvas": "1.4.1",
     "lexical": "0.54.0"
   },
