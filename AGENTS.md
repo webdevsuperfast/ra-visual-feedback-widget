@@ -25,7 +25,7 @@ WordPress plugin (PHP 7.4+, WP 6.4+). Turns any page into a collaborative visual
 - `includes/storage/` — `interface-...-storage-provider.php` + `WP_Media` (default), `S3` (custom SigV4). Extend via `ra_visual_feedback_widget_storage_providers` filter.
 - `src/` — TS widget: `main.ts` (controller, 1253 lines), `api.ts`, `state.ts`, `types.ts`, `ui.ts` (~1097 lines templates), `editor.ts` (lazy Lexical adapter), `lexical-editor.ts` (Lexical runtime chunk), `screenshot.ts` (lazy html2canvas), `utils.ts`, `style.css` (BEM-ish `ra-visual-feedback-*`, `[data-theme]` vars, root `z-index:999999; pointer-events:none`).
 - `assets/dist/` — committed Vite output: `widget.js` (entry), `widget.css`, `lexical-editor.js` + `html2canvas.js` (dynamic-import chunks). `assets/lib/` are unused legacy copies, excluded from zips.
-- `assets/js/admin-clickup.js` + `assets/css/admin-clickup.css` — hand-written IIFE 5-step ClickUp wizard (not Vite-built), reads `CMClickUpData`.
+- `assets/js/admin-clickup.js` + `assets/css/admin-clickup.css` — hand-written IIFE 5-step ClickUp wizard (not Vite-built), reads `raVisualFeedbackWidgetClickUpData`.
 
 ## Development Commands
 
@@ -49,7 +49,7 @@ Rebuild `assets/dist/` and commit before tagging — CI never runs npm.
 
 ## Important Files
 
-- `ra-visual-feedback-widget.php` — constants (`RA_VISUAL_FEEDBACK_WIDGET_VERSION=1.1.0`, `REST_NAMESPACE='ra-visual-feedback-widget/v1'`, `OPTION_NAME`, `DB_VERSION='1.4.1'`), manual requires, `plugins_loaded` boot.
+- `ra-visual-feedback-widget.php` — constants (`RA_VISUAL_FEEDBACK_WIDGET_VERSION=1.1.1`, `REST_NAMESPACE='ra-visual-feedback-widget/v1'`, `OPTION_NAME`, `DB_VERSION='1.4.1'`), manual requires, `plugins_loaded` boot.
 - `includes/class-ra-visual-feedback-widget-plugin.php` — `get_default_settings/get_settings`, `viewer_can_access/viewer_can_resolve`, `normalize_page_url/get_page_hash`, `verify_request_nonce`, `sanitize_selector/comment_content/screenshot_uri`.
 - `includes/class-ra-visual-feedback-widget-rest-controller.php` — routes `/threads`, `/threads/{id}/replies`, `/threads/{id}/resolve`, `/upload`, `/clickup/*`; `format_thread_payload`.
 - `includes/class-ra-visual-feedback-widget-frontend.php:97` — `get_frontend_data_static()` (JS contract).
@@ -65,7 +65,7 @@ Rebuild `assets/dist/` and commit before tagging — CI never runs npm.
 - Runtime: PHP 7.4+ (CI packages on PHP 8.3 + `mbstring,openssl,json,dom,curl`), WP 6.4+ (tested to 7.1), Node 18/20+ implied (Vite 5, no `engines`/`.nvmrc`), browser `es2020`.
 - Package manager: npm only (`package-lock.json` v3 committed; `yarn/pnpm` locks ignored). Composer manifest is empty; `vendor/autoload.php` loaded only if present.
 - Build: `tsc` is typecheck-only; Vite emits fixed names (`[name].js/[name].[ext]`, `sourcemap:false`). Admin ClickUp JS/CSS stay hand-written outside Vite.
-- Deploy: push `main`/tag → `composer install --no-dev` → zip (excludes `src/*`, `assets/lib/*`, `node_modules/*`, configs, and dev-only files `.github/`, `.gitignore`, `AGENTS.md`, `.pcpignore`) → GH release on tags. Keep version strings in sync (WP header/const/readme Stable tag synced at `1.1.0`; `package.json` version `1.0.5` is pre-existing drift, untouched).
+- Deploy: push `main`/tag → `composer install --no-dev` → zip (excludes `src/*`, `assets/lib/*`, `node_modules/*`, configs, and dev-only files `.github/`, `.gitignore`, `AGENTS.md`, `.pcpignore`) → GH release on tags. Keep version strings in sync (WP header/const/readme Stable tag synced at `1.1.1`; `package.json` version `1.0.5` is pre-existing drift, untouched).
 - Plugin Check (local checkout): `wp plugin check ra-visual-feedback-widget --use-pcpignore` — `.pcpignore` excludes the dev-only files above from the scan; the release zip already omits them. Run dynamic filter queries through per-fragment `$wpdb->prepare()` (and `sanitize_sql_orderby()` for ORDER BY) so `PluginCheck.Security.DirectDB` passes without suppression.
 
 ## Testing & QA

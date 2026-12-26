@@ -1,16 +1,18 @@
-=== Collaborative Visual Feedback Widget ===
+=== RA Visual Feedback Widget ===
 Contributors: frodobean
 Tags: feedback, comments, collaboration, annotation, design-review
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Turn WordPress pages into collaborative visual feedback workspaces with anchored threaded comments.
+RA Visual Feedback Widget: anchored page feedback with device-width presets, CSV/JSON import/export, S3 attachments and ClickUp sync.
 
 == Description ==
+
+RA Visual Feedback Widget turns any page into a collaborative visual feedback workspace designed for agencies and site owners collecting client review on staging or live sites. It combines anchored threaded comments with device-width preview presets, CSV/JSON import and export of feedback threads, optional S3-compatible attachment storage, and optional sync of new threads to ClickUp.
 
 Click any element on page, leave threaded comment anchored to exact position. Markers appear on page showing feedback locations. Device preset mode lets you preview feedback at specific viewport widths.
 
@@ -88,6 +90,10 @@ Disable auto-inject and use `[ra_visual_feedback_widget]` shortcode on specific 
 
 == Changelog ==
 
+= 1.1.1 =
+
+- Plugin review fixes: renamed to RA Visual Feedback Widget (slug unchanged), enqueued admin settings styles/scripts instead of inline tags, prefixed the ClickUp wizard script data global, restricted S3 endpoint URLs to HTTP/HTTPS, prevented thread/reply authors from deleting other users' replies or nested replies via the REST API, and restored PHP 7.4 compatibility.
+
 = 1.0 =
 
 - Initial release.
@@ -102,6 +108,10 @@ Disable auto-inject and use `[ra_visual_feedback_widget]` shortcode on specific 
 - Added thread priority (normal, important, high): thread authors and moderators can set it from the widget thread view, with badges in the widget and admin listing, a priority column with sorting and filtering in the admin, a priority selector on the admin thread detail page, and support in CSV/JSON imports.
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+
+* Security and compatibility review fixes. No action required.
 
 = 1.0 =
 

@@ -462,7 +462,7 @@ function renderThreadDetail(config: WidgetConfig, thread: Thread, state: WidgetS
           { iconOnly: true }
         )
       : '',
-    thread.canEdit
+    thread.canDelete
       ? actionButtonMarkup(
           'ra-visual-feedback-resolve-button',
           'delete-thread',
@@ -532,7 +532,7 @@ function renderReplies(config: WidgetConfig, replies: Reply[], state: WidgetStat
               { iconOnly: true }
             )
           : '',
-        reply.canEdit
+        reply.canDelete
           ? actionButtonMarkup(
               'ra-visual-feedback-inline-button',
               'delete-reply',

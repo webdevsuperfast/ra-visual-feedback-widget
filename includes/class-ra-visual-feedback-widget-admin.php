@@ -421,6 +421,13 @@ class RA_Visual_Feedback_Widget_Admin {
 		$output = array();
 
 		if ( isset( $input['s3'] ) && is_array( $input['s3'] ) ) {
+			$endpoint        = esc_url_raw( (string) ( $input['s3']['endpoint'] ?? '' ) );
+			$endpoint_scheme = '' !== $endpoint ? strtolower( (string) wp_parse_url( $endpoint, PHP_URL_SCHEME ) ) : '';
+
+			if ( ! in_array( $endpoint_scheme, array( 'http', 'https' ), true ) ) {
+				$endpoint = '';
+			}
+
 			$output['s3'] = array(
 				'access_key'     => sanitize_text_field(
 					(string) ( $input['s3']['access_key'] ?? '' ),
@@ -434,9 +441,7 @@ class RA_Visual_Feedback_Widget_Admin {
 				'region'         => sanitize_text_field(
 					(string) ( $input['s3']['region'] ?? 'us-east-1' ),
 				),
-				'endpoint'       => sanitize_text_field(
-					(string) ( $input['s3']['endpoint'] ?? '' ),
-				),
+				'endpoint'       => $endpoint,
 				'use_path_style' => empty( $input['s3']['use_path_style'] )
 					? 0
 					: 1,
@@ -575,22 +580,6 @@ class RA_Visual_Feedback_Widget_Admin {
 				class="regular-text" />
 			<p class="description"><?php esc_html_e( 'Enter the full URL parameter (e.g. ?ravfw=testing), or just its value (e.g. testing) to use the default ?rafvw parameter. Leave empty to show the widget to all guests.', 'ra-visual-feedback-widget' ); ?></p>
 		</div>
-		<script>
-		(function () {
-			var select = document.getElementById('ra-visual-feedback-widget-auth-rule');
-			var wrapper = document.getElementById('ra-visual-feedback-widget-guest-url-param-wrapper');
-
-			function update() {
-				wrapper.style.display = select && (select.value === 'guests' || select.value === 'guests_view') ? '' : 'none';
-			}
-
-			if (select) {
-				select.addEventListener('change', update);
-			}
-
-			update();
-		})();
-		</script>
 		<?php
 	}
 
@@ -891,51 +880,6 @@ class RA_Visual_Feedback_Widget_Admin {
 
 		</div>
 
-		<style>
-			.ra-visual-feedback-storage-group {
-				display: none;
-				padding: 12px;
-				margin-top: 10px;
-				background: #f6f7f7;
-				border: 1px solid #c3c4c7;
-				border-radius: 4px;
-			}
-			.ra-visual-feedback-storage-group.is-active {
-				display: block;
-			}
-			.ra-visual-feedback-storage-group h4 {
-				margin-top: 0;
-			}
-			.ra-visual-feedback-storage-group label {
-				display: block;
-				margin-bottom: 4px;
-				font-weight: 600;
-			}
-			.ra-visual-feedback-storage-group p {
-				margin: 12px 0;
-			}
-		</style>
-
-		<script>
-		(function () {
-			var select = document.getElementById('ra-visual-feedback-widget-storage-provider');
-			var container = document.getElementById('ra-visual-feedback-widget-storage-settings');
-
-			function update() {
-				var provider = select ? select.value : 'wp_media_library';
-				var groups = container ? container.querySelectorAll('.ra-visual-feedback-storage-group') : [];
-				Array.prototype.forEach.call(groups, function (group) {
-					group.classList.toggle('is-active', group.getAttribute('data-provider') === provider);
-				});
-			}
-
-			if (select) {
-				select.addEventListener('change', update);
-			}
-
-			update();
-		})();
-		</script>
 		<?php
 	}
 
@@ -1209,11 +1153,26 @@ class RA_Visual_Feedback_Widget_Admin {
 			true,
 		);
 
+		wp_enqueue_style(
+			'ra-visual-feedback-widget-admin-settings',
+			RA_VISUAL_FEEDBACK_WIDGET_URL . 'assets/css/admin-settings.css',
+			array(),
+			RA_VISUAL_FEEDBACK_WIDGET_VERSION,
+		);
+
+		wp_enqueue_script(
+			'ra-visual-feedback-widget-admin-settings',
+			RA_VISUAL_FEEDBACK_WIDGET_URL . 'assets/js/admin-settings.js',
+			array(),
+			RA_VISUAL_FEEDBACK_WIDGET_VERSION,
+			true,
+		);
+
 		$settings = RA_Visual_Feedback_Widget_Plugin::get_settings();
 
 		wp_localize_script(
 			'ra-visual-feedback-widget-admin-clickup',
-			'CMClickUpData',
+			'raVisualFeedbackWidgetClickUpData',
 			array(
 				'restUrl'  => trailingslashit(
 					rest_url( RA_Visual_Feedback_Widget_Plugin::REST_NAMESPACE ),

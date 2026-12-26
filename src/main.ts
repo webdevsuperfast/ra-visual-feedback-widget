@@ -1068,7 +1068,7 @@ function updateReplyContent(
 
 function deleteThreadContent(threadId: number) {
   const thread = state.threads.find((t) => t.id === threadId);
-  if (!thread || !thread.canEdit) {
+  if (!thread || !thread.canDelete) {
     showNotice(config.strings.cannotEdit, true);
     return;
   }
@@ -1095,7 +1095,7 @@ function deleteThreadContent(threadId: number) {
 function deleteReplyContent(threadId: number, replyId: number) {
   const thread = state.threads.find((t) => t.id === threadId);
   const reply = thread ? findReply(thread.replies, replyId) : null;
-  if (!reply || !reply.canEdit) {
+  if (!reply || !reply.canDelete) {
     showNotice(config.strings.cannotEdit, true);
     return;
   }

@@ -85,7 +85,7 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 					array(
 						'methods'             => WP_REST_Server::DELETABLE,
 						'callback'            => array( $this, 'delete_thread' ),
-						'permission_callback' => array( $this, 'can_manage_thread' ),
+						'permission_callback' => array( $this, 'can_delete_thread' ),
 					),
 				)
 			);
@@ -102,7 +102,7 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 					array(
 						'methods'             => WP_REST_Server::DELETABLE,
 						'callback'            => array( $this, 'delete_reply' ),
-						'permission_callback' => array( $this, 'can_manage_reply' ),
+						'permission_callback' => array( $this, 'can_delete_reply' ),
 					),
 				)
 			);
@@ -453,6 +453,218 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Check permission to delete a thread comment.
+	 *
+	 * Deleting a thread also deletes all of its replies, so a thread
+	 * author may only delete it when every reply is their own. Users
+	 * who can manage any comment (`edit_posts`) may delete any thread.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return true|WP_Error
+	 */
+	public function can_delete_thread( WP_REST_Request $request ) {
+		$nonce_check = RA_Visual_Feedback_Widget_Plugin::verify_request_nonce(
+			$request,
+		);
+
+		if ( is_wp_error( $nonce_check ) ) {
+			return $nonce_check;
+		}
+
+		$thread = $this->get_feedback_row( (int) $request['id'] );
+
+		if ( empty( $thread ) ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_not_found',
+				esc_html__(
+					'Thread not found.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 404 ),
+			);
+		}
+
+		if ( ! $this->viewer_can_delete_thread( $thread ) ) {
+			return $this->cannot_delete_error(
+				esc_html__(
+					'You cannot delete this thread because it contains replies from other users.',
+					'ra-visual-feedback-widget',
+				)
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * Check permission to delete a reply comment.
+	 *
+	 * Deleting a reply also deletes its nested replies, so a reply
+	 * author may only delete it when every nested reply is their own.
+	 * Users who can manage any comment (`edit_posts`) may delete any
+	 * reply.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return true|WP_Error
+	 */
+	public function can_delete_reply( WP_REST_Request $request ) {
+		$nonce_check = RA_Visual_Feedback_Widget_Plugin::verify_request_nonce(
+			$request,
+		);
+
+		if ( is_wp_error( $nonce_check ) ) {
+			return $nonce_check;
+		}
+
+		$reply = $this->get_reply_row( (int) $request['reply_id'] );
+
+		if ( empty( $reply ) || (int) $reply['feedback_id'] !== (int) $request['id'] ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_reply_not_found',
+				esc_html__(
+					'Reply not found.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 404 ),
+			);
+		}
+
+		if ( ! $this->viewer_can_delete_reply( $reply ) ) {
+			return $this->cannot_delete_error(
+				esc_html__(
+					'You cannot delete this reply because it contains nested replies from other users.',
+					'ra-visual-feedback-widget',
+				)
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * Check whether the current viewer may delete a thread and all of
+	 * its replies.
+	 *
+	 * @param array<string, mixed>                  $thread Thread row.
+	 * @param array<int, array<string, mixed>>|null $replies Replies for the thread, when already loaded.
+	 * @return bool
+	 */
+	protected function viewer_can_delete_thread( array $thread, ?array $replies = null ): bool {
+		if ( ! RA_Visual_Feedback_Widget_Plugin::viewer_can_manage_comment( $thread ) ) {
+			return false;
+		}
+
+		if ( current_user_can( 'edit_posts' ) ) {
+			return true;
+		}
+
+		$thread_author_id = isset( $thread['author_user_id'] ) ? (int) $thread['author_user_id'] : 0;
+
+		if ( null !== $replies ) {
+			foreach ( $replies as $reply ) {
+				$reply_author_id = isset( $reply['author_user_id'] ) ? (int) $reply['author_user_id'] : 0;
+
+				if ( $reply_author_id !== $thread_author_id ) {
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		global $wpdb;
+
+		$foreign_replies = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COUNT(*) FROM %i WHERE feedback_id = %d AND COALESCE(author_user_id, 0) <> %d',
+				RA_Visual_Feedback_Widget_Activator::get_replies_table_name(),
+				(int) $thread['id'],
+				$thread_author_id,
+			)
+		);
+
+		return 0 === $foreign_replies;
+	}
+
+	/**
+	 * Check whether the current viewer may delete a reply and its
+	 * nested replies.
+	 *
+	 * @param array<string, mixed>                  $reply Reply row.
+	 * @param array<int, array<string, mixed>>|null $thread_replies All replies on the reply's thread, when already loaded.
+	 * @return bool
+	 */
+	protected function viewer_can_delete_reply( array $reply, ?array $thread_replies = null ): bool {
+		if ( ! RA_Visual_Feedback_Widget_Plugin::viewer_can_manage_comment( $reply ) ) {
+			return false;
+		}
+
+		if ( current_user_can( 'edit_posts' ) ) {
+			return true;
+		}
+
+		$feedback_id = isset( $reply['feedback_id'] ) ? (int) $reply['feedback_id'] : 0;
+
+		if ( null === $thread_replies ) {
+			$grouped        = $this->get_replies_for_threads( array( $feedback_id ) );
+			$thread_replies = isset( $grouped[ $feedback_id ] ) ? $grouped[ $feedback_id ] : array();
+		}
+
+		$reply_author_id    = isset( $reply['author_user_id'] ) ? (int) $reply['author_user_id'] : 0;
+		$children_by_parent = array();
+
+		foreach ( $thread_replies as $thread_reply ) {
+			$parent_id                          = isset( $thread_reply['parent_reply_id'] ) ? (int) $thread_reply['parent_reply_id'] : 0;
+			$children_by_parent[ $parent_id ][] = $thread_reply;
+		}
+
+		$visited = array( (int) $reply['id'] => true );
+		$queue   = array( (int) $reply['id'] );
+
+		while ( ! empty( $queue ) ) {
+			$parent_id = array_shift( $queue );
+
+			if ( empty( $children_by_parent[ $parent_id ] ) ) {
+				continue;
+			}
+
+			foreach ( $children_by_parent[ $parent_id ] as $child ) {
+				$child_id = isset( $child['id'] ) ? (int) $child['id'] : 0;
+
+				if ( isset( $visited[ $child_id ] ) ) {
+					continue;
+				}
+
+				$visited[ $child_id ] = true;
+
+				$child_author_id = isset( $child['author_user_id'] ) ? (int) $child['author_user_id'] : 0;
+
+				if ( $child_author_id !== $reply_author_id ) {
+					return false;
+				}
+
+				$queue[] = $child_id;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Build the cannot-delete-comment error.
+	 *
+	 * @param string $message Translated error message.
+	 * @return WP_Error
+	 */
+	protected function cannot_delete_error( string $message ): WP_Error {
+		return new WP_Error(
+			'ra_visual_feedback_widget_cannot_delete',
+			$message,
+			array( 'status' => 403 ),
+		);
 	}
 
 	/**
@@ -1055,6 +1267,27 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 		global $wpdb;
 
 		$thread_id = (int) $request['id'];
+		$thread    = $this->get_feedback_row( $thread_id );
+
+		if ( empty( $thread ) ) {
+			return new WP_Error(
+				'ra_visual_feedback_widget_not_found',
+				esc_html__(
+					'Thread not found.',
+					'ra-visual-feedback-widget',
+				),
+				array( 'status' => 404 ),
+			);
+		}
+
+		if ( ! $this->viewer_can_delete_thread( $thread ) ) {
+			return $this->cannot_delete_error(
+				esc_html__(
+					'You cannot delete this thread because it contains replies from other users.',
+					'ra-visual-feedback-widget',
+				)
+			);
+		}
 
 		$deleted_replies = $wpdb->delete(
 			RA_Visual_Feedback_Widget_Activator::get_replies_table_name(),
@@ -1198,6 +1431,15 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 					'ra-visual-feedback-widget',
 				),
 				array( 'status' => 404 ),
+			);
+		}
+
+		if ( ! $this->viewer_can_delete_reply( $reply ) ) {
+			return $this->cannot_delete_error(
+				esc_html__(
+					'You cannot delete this reply because it contains nested replies from other users.',
+					'ra-visual-feedback-widget',
+				)
 			);
 		}
 
@@ -1502,7 +1744,7 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 	 */
 	protected function format_thread_payload(
 		array $thread,
-		array $replies,
+		array $replies
 	): array {
 		$content = RA_Visual_Feedback_Widget_Plugin::sanitize_comment_content(
 			$thread['content'],
@@ -1542,6 +1784,7 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 			'canEdit'       => RA_Visual_Feedback_Widget_Plugin::viewer_can_manage_comment(
 				$thread,
 			),
+			'canDelete'     => $this->viewer_can_delete_thread( $thread, $replies ),
 			'canReply'      => RA_Visual_Feedback_Widget_Plugin::viewer_can_access(),
 			'replies'       => $this->build_reply_tree( $replies ),
 		);
@@ -1586,6 +1829,7 @@ class RA_Visual_Feedback_Widget_REST_Controller {
 				'canEdit'       => RA_Visual_Feedback_Widget_Plugin::viewer_can_manage_comment(
 					$reply,
 				),
+				'canDelete'     => $this->viewer_can_delete_reply( $reply, $replies ),
 				'children'      => array(),
 			);
 		}

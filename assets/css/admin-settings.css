@@ -1,0 +1,22 @@
+.ra-visual-feedback-storage-group {
+	display: none;
+	padding: 12px;
+	margin-top: 10px;
+	background: #f6f7f7;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+}
+.ra-visual-feedback-storage-group.is-active {
+	display: block;
+}
+.ra-visual-feedback-storage-group h4 {
+	margin-top: 0;
+}
+.ra-visual-feedback-storage-group label {
+	display: block;
+	margin-bottom: 4px;
+	font-weight: 600;
+}
+.ra-visual-feedback-storage-group p {
+	margin: 12px 0;
+}

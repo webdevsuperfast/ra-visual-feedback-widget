@@ -1,6 +1,6 @@
-# Collaborative Visual Feedback Widget
+# RA Visual Feedback Widget
 
-Turn WordPress pages into collaborative visual feedback workspaces. Users can switch into comment mode, click DOM elements, leave anchored comments, reply in threads, and resolve discussions.
+Turn WordPress pages into collaborative visual feedback workspaces. Users can switch into comment mode, click DOM elements, leave anchored comments, reply in threads, and resolve discussions. Combines device-width preview presets, CSV/JSON import/export of threads, optional S3-compatible attachment storage, and optional ClickUp sync.
 
 ## Features
 

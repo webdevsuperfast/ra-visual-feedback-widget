@@ -1,13 +1,13 @@
 (function () {
   'use strict';
 
-  if (typeof CMClickUpData === 'undefined') {
+  if (typeof raVisualFeedbackWidgetClickUpData === 'undefined') {
     return;
   }
 
-  var s = CMClickUpData.strings;
-  var restUrl = CMClickUpData.restUrl;
-  var nonce = CMClickUpData.nonce;
+  var s = raVisualFeedbackWidgetClickUpData.strings;
+  var restUrl = raVisualFeedbackWidgetClickUpData.restUrl;
+  var nonce = raVisualFeedbackWidgetClickUpData.nonce;
 
   var token = '';
   var workspaceId = '';

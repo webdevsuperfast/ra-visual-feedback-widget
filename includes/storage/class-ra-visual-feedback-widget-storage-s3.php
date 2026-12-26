@@ -225,7 +225,7 @@ class RA_Visual_Feedback_Widget_Storage_S3 implements RA_Visual_Feedback_Widget_
 		string $method,
 		string $url,
 		string $body,
-		string $content_type,
+		string $content_type
 	): array {
 		$access_key = $this->settings['access_key'];
 		$secret_key = $this->settings['secret_key'];

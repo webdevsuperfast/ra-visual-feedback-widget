@@ -121,13 +121,13 @@ class RA_Visual_Feedback_Widget_Plugin {
 			return;
 		}
 
-		$content = '<p>' . esc_html__( 'Collaborative Visual Feedback Widget stores feedback threads and replies in custom database tables. Each thread or reply stores the author name and email address, the comment content, the page URL and on-page anchor position, the device context, timestamps, and any attachments or screenshots the author uploaded.', 'ra-visual-feedback-widget' ) . '</p>'
+		$content = '<p>' . esc_html__( 'RA Visual Feedback Widget stores feedback threads and replies in custom database tables. Each thread or reply stores the author name and email address, the comment content, the page URL and on-page anchor position, the device context, timestamps, and any attachments or screenshots the author uploaded.', 'ra-visual-feedback-widget' ) . '</p>'
 			. '<p>' . esc_html__( 'When guest access is enabled, a cookie named ra_visual_feedback_guest_access records that a visitor arrived through the guest access link. Its duration is configurable in the plugin settings (30 days by default).', 'ra-visual-feedback-widget' ) . '</p>'
 			. '<p>' . esc_html__( 'This plugin connects to external services only when the site owner configures and enables them: Akismet (comment content and author details are sent for spam checking when the Akismet plugin is active), ClickUp (new threads are pushed to the configured list), and S3 storage (attachments are sent to the configured bucket).', 'ra-visual-feedback-widget' ) . '</p>'
 			. '<p>' . esc_html__( 'Feedback data is retained until it is deleted from the Feedback admin screens, erased through WordPress privacy tools (Tools > Export Personal Data / Erase Personal Data), or the plugin is uninstalled, which removes its tables and settings.', 'ra-visual-feedback-widget' ) . '</p>';
 
 		wp_add_privacy_policy_content(
-			'Collaborative Visual Feedback Widget',
+			'RA Visual Feedback Widget',
 			wp_kses_post( $content )
 		);
 	}

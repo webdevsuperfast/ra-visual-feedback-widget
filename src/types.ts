@@ -74,6 +74,7 @@ export interface Thread {
   deviceContext?: string;
   canResolve?: boolean;
   canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 export interface Reply {
@@ -81,6 +82,7 @@ export interface Reply {
   feedbackId?: number;
   parentId?: number;
   canEdit?: boolean;
+  canDelete?: boolean;
   content: string;
   contentIsHtml?: boolean;
   author: ThreadAuthor;
