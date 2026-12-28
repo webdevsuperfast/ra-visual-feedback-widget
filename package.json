@@ -19,13 +19,13 @@
     "@lexical/rich-text": "0.54.0",
     "@lexical/selection": "0.54.0",
     "@lexical/utils": "0.54.0",
-    "@lucide/icons": "^1.86.0",
+    "@lucide/icons": "^1.96.0",
     "html2canvas": "1.4.1",
     "lexical": "0.54.0"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "esbuild": "^0.28.2",
     "esbuild-plugin-copy": "^2.1.1"
   }
