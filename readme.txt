@@ -4,7 +4,7 @@ Tags: feedback, comments, collaboration, annotation, design-review
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,7 +90,7 @@ Disable auto-inject and use `[ra_visual_feedback_widget]` shortcode on specific 
 
 == Changelog ==
 
-= 1.1.1 =
+= 1.1 =
 
 - Plugin review fixes: renamed to RA Visual Feedback Widget (slug unchanged), enqueued admin settings styles/scripts instead of inline tags, prefixed the ClickUp wizard script data global, restricted S3 endpoint URLs to HTTP/HTTPS, prevented thread/reply authors from deleting other users' replies or nested replies via the REST API, and restored PHP 7.4 compatibility.
 
@@ -109,7 +109,7 @@ Disable auto-inject and use `[ra_visual_feedback_widget]` shortcode on specific 
 
 == Upgrade Notice ==
 
-= 1.1.1 =
+= 1.1 =
 
 * Security and compatibility review fixes. No action required.
 
