@@ -137,10 +137,30 @@ jobs:
           name: ra-visual-feedback-widget-zip
           path: ra-visual-feedback-widget.zip
 
+  check_wp_org_credentials:
+    name: Check WordPress.org credentials
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    outputs:
+      has_credentials: ${{ steps.check.outputs.has_credentials }}
+    steps:
+      - name: Check secrets
+        id: check
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          if [ -n "${SVN_USERNAME}" ] && [ -n "${SVN_PASSWORD}" ]; then
+            echo "has_credentials=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_credentials=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::SVN_USERNAME/SVN_PASSWORD secrets missing; skipping WordPress.org deploy."
+          fi
+
   wordpress_org:
     name: Deploy to WordPress.org
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build, check_wp_org_credentials]
+    if: ${{ startsWith(github.ref, 'refs/tags/') && needs.check_wp_org_credentials.outputs.has_credentials == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -160,7 +180,7 @@ jobs:
   release:
     name: Create Release
     needs: [build, wordpress_org]
-    if: startsWith(github.ref, 'refs/tags/')
+    if: ${{ always() && !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.build.result == 'success' && (needs.wordpress_org.result == 'success' || needs.wordpress_org.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
