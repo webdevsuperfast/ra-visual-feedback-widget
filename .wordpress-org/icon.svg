@@ -1,22 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="RA Visual Feedback Widget">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1e3a8a"/>
-      <stop offset="1" stop-color="#2563eb"/>
-    </linearGradient>
-  </defs>
-  <rect width="256" height="256" rx="48" fill="url(#bg)"/>
-  <!-- Cursor click target -->
-  <circle cx="118" cy="118" r="66" fill="none" stroke="#ffffff" stroke-width="10"/>
-  <circle cx="118" cy="118" r="34" fill="#f59e0b"/>
-  <circle cx="118" cy="118" r="12" fill="#ffffff"/>
-  <!-- Crosshair ticks -->
-  <g stroke="#ffffff" stroke-width="10" stroke-linecap="round">
-    <line x1="118" y1="14" x2="118" y2="38"/>
-    <line x1="118" y1="198" x2="118" y2="222"/>
-    <line x1="14" y1="118" x2="38" y2="118"/>
-    <line x1="198" y1="118" x2="222" y2="118"/>
-  </g>
-  <!-- Comment bubble tail -->
-  <path d="M168 168 L214 214 L176 214 L176 188 Z" fill="#ffffff" opacity="0.92"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0.5 -2.5 30 30" width="256" height="256" fill="none"><defs><linearGradient id="ki-ra19visual19feedback-loS-i66" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#769DF2"></stop><stop offset="1" stop-color="#5D8AF0"></stop></linearGradient><linearGradient id="ki-ra19visual19feedback-upS-i66" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BED1F9"></stop><stop offset="1" stop-color="#97B4F5"></stop></linearGradient>
+  <filter id="ki-ra19visual19feedback-sh-i66" x="-22" y="-22" width="66" height="66" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="2"></feGaussianBlur><feOffset dy="2" result="o"></feOffset>
+    <feColorMatrix in="o" type="matrix" values="0 0 0 0 0.42 0 0 0 0 0.588 0 0 0 0 0.945 0 0 0 0.21 0"></feColorMatrix>
+    <feMerge><feMergeNode></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge>
+  </filter>
+  <filter id="ki-ra19visual19feedback-hi-i66" x="-22" y="-22" width="66" height="66" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="a"></feColorMatrix>
+    <feOffset in="a" dy="0.7"></feOffset><feGaussianBlur stdDeviation="0.35"></feGaussianBlur>
+    <feComposite in2="a" operator="arithmetic" k2="-1" k3="1"></feComposite>
+    <feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.5 0"></feColorMatrix>
+    <feBlend in2="SourceGraphic" mode="overlay"></feBlend>
+  </filter><mask id="ki-ra19visual19feedback-ol-i66-0" maskUnits="userSpaceOnUse" x="-40" y="-40" width="111" height="109"><rect x="-40" y="-40" width="111" height="109" fill="#fff"></rect><path fill="#000" fill-rule="nonzero" d="M4 5.5Q4 3.3 6.2 3.3L24.8 3.3Q27 3.3 27 5.5L27 19.5Q27 21.7 24.8 21.7L6.2 21.7Q4 21.7 4 19.5Z"></path></mask><mask id="ki-ra19visual19feedback-ol-i66-1" maskUnits="userSpaceOnUse" x="-40" y="-40" width="111" height="109"><rect x="-40" y="-40" width="111" height="109" fill="#fff"></rect><path fill="#000" fill-rule="nonzero" d="M12.2 12Q12.2 9.8 14.4 9.8L22 9.8Q24.2 9.8 24.2 12L24.2 16.4Q24.2 18.6 22 18.6L14.4 18.6Q12.2 18.6 12.2 18.3L12.2 18.3Q12.2 18 11.773 17.741L9.913 16.611Q9.4 16.3 9.913 15.989L11.773 14.859Q12.2 14.6 12.2 14.1Z"></path></mask></defs>
+      <g filter="url(#ki-ra19visual19feedback-sh-i66)"><g filter="url(#ki-ra19visual19feedback-hi-i66)"><path d="M4 5.5Q4 3.3 6.2 3.3L24.8 3.3Q27 3.3 27 5.5L27 19.5Q27 21.7 24.8 21.7L6.2 21.7Q4 21.7 4 19.5Z" fill="url(#ki-ra19visual19feedback-loS-i66)"></path></g></g>
+      <path d="M4 5.5Q4 3.3 6.2 3.3L24.8 3.3Q27 3.3 27 5.5L27 19.5Q27 21.7 24.8 21.7L6.2 21.7Q4 21.7 4 19.5Z" mask="url(#ki-ra19visual19feedback-ol-i66-0)" stroke="#2563EB" fill="none" stroke-width="2"></path>
+      <g filter="url(#ki-ra19visual19feedback-hi-i66)"><path d="M4 5.5Q4 3.3 6.2 3.3L24.8 3.3Q27 3.3 27 5.5L27 7.9Q27 7.9 27 7.9L4 7.9Q4 7.9 4 7.9Z" fill="url(#ki-ra19visual19feedback-upS-i66)"></path></g>
+      <g transform="translate(0 0)">
+        <g filter="url(#ki-ra19visual19feedback-sh-i66)"><g filter="url(#ki-ra19visual19feedback-hi-i66)"><path d="M12.2 12Q12.2 9.8 14.4 9.8L22 9.8Q24.2 9.8 24.2 12L24.2 16.4Q24.2 18.6 22 18.6L14.4 18.6Q12.2 18.6 12.2 18.3L12.2 18.3Q12.2 18 11.773 17.741L9.913 16.611Q9.4 16.3 9.913 15.989L11.773 14.859Q12.2 14.6 12.2 14.1Z" fill="#F59E0B"></path></g></g>
+        <path d="M12.2 12Q12.2 9.8 14.4 9.8L22 9.8Q24.2 9.8 24.2 12L24.2 16.4Q24.2 18.6 22 18.6L14.4 18.6Q12.2 18.6 12.2 18.3L12.2 18.3Q12.2 18 11.773 17.741L9.913 16.611Q9.4 16.3 9.913 15.989L11.773 14.859Q12.2 14.6 12.2 14.1Z" mask="url(#ki-ra19visual19feedback-ol-i66-1)" stroke="#2563EB" fill="none" stroke-width="2"></path>
+        <path d="M15.4 12.8H21.8M15.4 15.8H19.8" stroke="#1D42BA" fill="none" stroke-width="1.6" stroke-linecap="round"></path>
+      </g></svg>
